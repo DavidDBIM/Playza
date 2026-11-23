@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../../config/supabase'
 import crypto from 'crypto'
+import { refundH2HDraw } from '../gamesession/h2h.helper'
 
 const BOT_STANDARDS = {
   easy: { minScore: 1200, maxScore: 2200 },
@@ -295,22 +296,7 @@ export async function submitResult(roomId: string, userId: string, score: number
         meta: { post_balance: updatedWallet?.balance || 0 }
       })
     } else if (!winnerId && room.stake > 0) {
-      // 8. Handle draw refund payouts (90% refund after 10% fee)
-      const refund = room.stake * 0.9
-      const players = [room.host_id, room.guest_id].filter(id => id && id !== 'bot')
-      for (const uid of players) {
-        await supabaseAdmin.rpc('increment_wallet_balance', { p_user_id: uid, p_amount: refund })
-        const { data: updatedWallet } = await supabaseAdmin.from('wallets').select('balance').eq('user_id', uid).single();
-        
-        await supabaseAdmin.from('transactions').insert({ 
-          user_id: uid, 
-          type: 'bonus', 
-          amount: refund, 
-          status: 'successful', 
-          reference: `PLZ-EMP-DRAW-${roomId}`, 
-          meta: { reason: 'Game draw refund (90%)', post_balance: updatedWallet?.balance || 0 } 
-        })
-      }
+      await refundH2HDraw({ gameSlug: 'emoji-pop', roomId, userIds: [room.host_id, room.guest_id], stake: room.stake, refTag: 'EMP' })
     }
 
     // 9. Record general Game History stats

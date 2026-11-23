@@ -1,5 +1,4 @@
-import { Swords, X, Zap, Users } from "lucide-react";
-import { MdLink } from "react-icons/md";
+import { X, Globe, Link2, ChevronRight } from "lucide-react";
 
 interface GameModeModalProps {
   isOpen: boolean;
@@ -7,89 +6,47 @@ interface GameModeModalProps {
   onSelectMode: (mode: "quick" | "invite" | "bot") => void;
 }
 
-const GameModeModal = ({
-  isOpen,
-  onClose,
-  onSelectMode,
-}: GameModeModalProps) => {
+// Two clear choices, one short line each. Bottom sheet on phones, centred card
+// on desktop; works on white and dark backgrounds.
+const GameModeModal = ({ isOpen, onClose, onSelectMode }: GameModeModalProps) => {
   if (!isOpen) return null;
 
+  const options = [
+    { mode: "quick" as const, title: "Online player", sub: "Play someone live", Icon: Globe, tone: "bg-indigo-600 text-white" },
+    { mode: "invite" as const, title: "Invite friend", sub: "Share a private code", Icon: Link2, tone: "bg-emerald-600 text-white" },
+  ];
+
   return (
-    <div
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-200 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm sm:p-4" onClick={onClose}>
       <div
-        className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-950 border border-black/5 dark:border-indigo-500/20 rounded-3xl p-6 md:p-8 flex flex-col gap-6"
+        className="w-full sm:max-w-sm bg-white dark:bg-slate-950 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl p-5 pb-7 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-64 h-40 bg-indigo-500/25 blur-[70px] rounded-full pointer-events-none" />
-
-        <div className="relative flex justify-between items-start">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-500 dark:text-indigo-400 mb-1">
-              One Step Away
-            </p>
-            <h3 className="text-2xl md:text-3xl font-black uppercase italic tracking-tighter text-slate-900 dark:text-white">
-              Choose Mode
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="shrink-0 p-2 rounded-full bg-black/5 dark:bg-white/5 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
-          >
+        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-200 dark:bg-white/15 sm:hidden" />
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">Play with</h3>
+          <button onClick={onClose} aria-label="Close" className="p-2 rounded-full bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-300 active:scale-95">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="relative grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {/* Quick Play — find a random rival */}
-          <button
-            onClick={() => {
-              onSelectMode("quick");
-              onClose();
-            }}
-            className="group relative overflow-hidden rounded-2xl p-5 border border-indigo-500/20 bg-indigo-500/5 hover:bg-indigo-500/10 text-left flex flex-col gap-3 transition-colors active:scale-[0.98]"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-indigo-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-              <Swords className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h2 className="text-base font-black uppercase italic tracking-tight text-slate-900 dark:text-white mb-1">
-                Quick Play
-              </h2>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-snug">
-                Get matched with the nearest available rival instantly. No waiting around.
-              </p>
-            </div>
-            <span className="mt-auto flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-indigo-500 dark:text-indigo-400">
-              <Zap className="w-3 h-3" /> Usually &lt;10 sec
-            </span>
-          </button>
-
-          {/* Private — invite a friend */}
-          <button
-            onClick={() => {
-              onSelectMode("invite");
-              onClose();
-            }}
-            className="group relative overflow-hidden rounded-2xl p-5 border border-emerald-500/20 bg-emerald-500/5 hover:bg-emerald-500/10 text-left flex flex-col gap-3 transition-colors active:scale-[0.98]"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
-              <MdLink className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h2 className="text-base font-black uppercase italic tracking-tight text-slate-900 dark:text-white mb-1">
-                Invite Friend
-              </h2>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-snug">
-                Create a private room and share the code — only the friend you invite can join.
-              </p>
-            </div>
-            <span className="mt-auto flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-emerald-500 dark:text-emerald-400">
-              <Users className="w-3 h-3" /> 1-on-1, invite only
-            </span>
-          </button>
+        <div className="space-y-3">
+          {options.map(({ mode, title, sub, Icon, tone }) => (
+            <button
+              key={mode}
+              onClick={() => { onSelectMode(mode); onClose(); }}
+              className="w-full flex items-center gap-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 p-4 text-left active:scale-[0.98] hover:border-indigo-300 dark:hover:border-indigo-400/40 transition"
+            >
+              <span className={`w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center ${tone}`}>
+                <Icon className="w-6 h-6" />
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-base font-black text-slate-900 dark:text-white">{title}</span>
+                <span className="block text-sm font-medium text-slate-500 dark:text-slate-400">{sub}</span>
+              </span>
+              <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+            </button>
+          ))}
         </div>
       </div>
     </div>

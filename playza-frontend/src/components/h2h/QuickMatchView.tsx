@@ -36,7 +36,7 @@ const QuickMatchView = ({
         onClick={() => setView("hub")}
         className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 dark:hover:text-white mb-6 md:mb-8"
       >
-        ← Back to Hub
+        ← Back
       </button>
 
       <div className="w-full relative p-0 md:p-1 rounded-none md:rounded-xl border border-indigo-500/10">
@@ -44,8 +44,7 @@ const QuickMatchView = ({
           {quickViewMode === 'list' && publicRooms.length > 0 ? (
             <div className="space-y-6">
               <div className="text-center">
-                <p className="text-[10px] font-black uppercase tracking-[0.4em] text-indigo-500 dark:text-indigo-400 mb-2 whitespace-nowrap">Battle Zone Active</p>
-                <h3 className="text-lg md:text-2xl font-black uppercase italic text-slate-900 dark:text-white leading-none">Challengers Waiting</h3>
+                <h3 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white leading-none">Online players</h3>
               </div>
               
               <div className="space-y-3 max-h-80 overflow-y-auto no-scrollbar pr-1">
@@ -69,7 +68,7 @@ const QuickMatchView = ({
                          <div className="flex items-center gap-1 text-[10px] md:text-sm font-black text-indigo-500 dark:text-indigo-400">
                            {room.stake} <ZASymbol className="w-2.5 h-2.5" />
                          </div>
-                         <span className="text-[7px] text-slate-600 font-bold uppercase tracking-tighter block">ENTRY FEE</span>
+                         <span className="text-[7px] text-slate-600 font-bold uppercase tracking-tighter block">STAKE</span>
                       </div>
                       <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center text-slate-950">
                          <Swords size={16} />
@@ -81,7 +80,7 @@ const QuickMatchView = ({
 
               <div className="relative">
                 <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-black/5 dark:border-white/5"></span></div>
-                <div className="relative flex justify-center"><span className="px-4 bg-white dark:bg-slate-900 text-[10px] font-black text-slate-500 uppercase tracking-widest">Or Entry Global Pool</span></div>
+                <div className="relative flex justify-center"><span className="px-4 bg-white dark:bg-slate-900 text-[10px] font-black text-slate-500 uppercase tracking-widest">or</span></div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -89,13 +88,13 @@ const QuickMatchView = ({
                    onClick={() => setQuickViewMode('create')}
                    className="bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10 text-slate-500 dark:text-slate-400 font-black py-4 rounded-xl text-[10px] tracking-widest uppercase italic"
                  >
-                   Create Your Own
+                   Create match
                  </button>
                  <button 
                    onClick={handleQuickMatch}
                    className="bg-indigo-500 text-white font-black py-4 rounded-xl text-[10px] tracking-widest uppercase italic"
                  >
-                   Auto Match
+                   Find player
                  </button>
               </div>
             </div>
@@ -115,7 +114,7 @@ const QuickMatchView = ({
                     the Solo Earn stake screen's visual language */}
                 <div className="glass-card border border-black/5 dark:border-white/10 rounded-2xl p-5 md:p-6 space-y-5 text-left">
                   <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 flex items-center gap-1.5">
-                    <Zap className="w-3 h-3 text-indigo-500" /> Arena Entry Stake
+                    <Zap className="w-3 h-3 text-indigo-500" /> Stake
                   </label>
 
                   <div className="grid grid-cols-3 gap-2 md:gap-3">
@@ -151,19 +150,13 @@ const QuickMatchView = ({
                       </div>
                       <div>
                         <span className="text-[9px] text-slate-500 font-black uppercase tracking-widest block leading-none mb-1">
-                          Winner Takes
+                          You win
                         </span>
                         <span className="text-lg font-black text-indigo-500 dark:text-indigo-400 flex items-center gap-1 leading-none">
                           <ZASymbol className="text-sm" />
-                          {(parseInt(customStake) || stakeValue) * 2}
+                          {Math.round((parseInt(customStake) || stakeValue) * 1.8)}
                         </span>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[9px] text-slate-500 font-black uppercase tracking-widest block leading-none mb-1">
-                        Est. Wait
-                      </span>
-                      <span className="text-xs font-black text-slate-400">{"< 10 SEC"}</span>
                     </div>
                   </div>
                 </div>
@@ -174,7 +167,7 @@ const QuickMatchView = ({
                 disabled={isBtnLoading}
                 className="w-full bg-indigo-500 disabled:opacity-50 text-white font-black py-5 md:py-7 rounded-xl text-lg md:text-xl tracking-[0.1em] uppercase italic flex items-center justify-center gap-3 border-b-4 border-indigo-700 active:translate-y-1 active:border-b-0"
               >
-                MATCH NEAREST RIVAL
+                Find online player
               </button>
             </div>
           )}

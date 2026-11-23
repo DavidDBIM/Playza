@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '../../config/supabase'
 import crypto from 'crypto'
 import { Chess } from 'chess.js'
-import { recordH2HRevenue } from '../gamesession/h2h.helper'
+import { recordH2HRevenue, refundH2HDraw } from '../gamesession/h2h.helper'
 import { SYSTEM_BOT_ID, getBotMove } from './bot'
 
 const BOT_PERSONAS = [
@@ -208,31 +208,7 @@ async function handleGameOver(roomId: string, winnerId: string | null, stake: nu
 
   // 4. If draw, return stakes minus platform fee
   if (stake > 0 && !winnerId) {
-    const { data: drawGameInfo } = await supabaseAdmin
-      .from('games')
-      .select('platform_fee_percentage')
-      .eq('slug', 'chess')
-      .single();
-
-    const drawFeePercent = Number(drawGameInfo?.platform_fee_percentage || 10);
-    const refundAmount = stake * (1 - (drawFeePercent / 100));
-    for (const uid of [room.host_id, room.guest_id]) {
-      if (uid && uid !== SYSTEM_BOT_ID) {
-        await supabaseAdmin.rpc('increment_wallet_balance', {
-          p_user_id: uid,
-          p_amount: refundAmount,
-        })
-        
-        await supabaseAdmin.from('transactions').insert({
-          user_id: uid,
-          type: 'bonus', // Using 'bonus' or could use a new 'refund' type if added to schema
-          amount: refundAmount,
-          status: 'successful',
-          reference: `PLZ-CHESS-DRAW-${roomId}`,
-          meta: { reason: 'Game draw refund (90%)' }
-        })
-      }
-    }
+    await refundH2HDraw({ gameSlug: 'chess', roomId, userIds: [room.host_id, room.guest_id], stake, refTag: 'CHESS' })
   }
 
   // 5. Tournament hook — if this chess_rooms match belongs to a tournament

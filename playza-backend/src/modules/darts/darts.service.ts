@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '../../config/supabase'
 import crypto from 'crypto'
-import { recordH2HRevenue } from '../gamesession/h2h.helper'
+import { recordH2HRevenue, refundH2HDraw } from '../gamesession/h2h.helper'
 
 // System bot participant. The bot is NOT a row in `users`, so it can never be
 // written into the uuid foreign-key columns (guest_id / current_turn /
@@ -466,20 +466,7 @@ export async function submitThrow(roomId: string, userId: string, dx: number, dy
 
       if (Math.abs(hostProgress - guestProgress) < 0.001) {
         await supabaseAdmin.from('darts_rooms').update({ status: 'finished', winner_id: null }).eq('id', roomId).eq('status', 'active')
-        if (room.stake > 0) {
-          const { data: feeInfo } = await supabaseAdmin.from('games').select('platform_fee_percentage').eq('slug', 'darts').single()
-          const feePercent = Number(feeInfo?.platform_fee_percentage || 10)
-          const refund = room.stake * (1 - feePercent / 100)
-          for (const uid of [room.host_id, room.guest_id]) {
-            if (uid && uid !== SYSTEM_BOT_ID) {
-              await supabaseAdmin.rpc('adjust_wallet_balance', { p_user_id: uid, p_amount: refund })
-              await supabaseAdmin.from('transactions').insert({
-                user_id: uid, type: 'bonus', amount: refund, status: 'successful',
-                reference: `PLZ-DARTS-DRAW-${roomId}`, meta: { reason: 'Match draw refund' },
-              })
-            }
-          }
-        }
+        await refundH2HDraw({ gameSlug: 'darts', roomId, userIds: [room.host_id, effectiveGuest(room)], stake: room.stake, refTag: 'DARTS' })
       } else {
         const winnerId = hostProgress > guestProgress ? room.host_id : effectiveGuest(room)
         await handleDartsGameOver(roomId, winnerId, room.stake)

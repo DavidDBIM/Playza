@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../../config/supabase'
 import crypto from 'crypto'
+import { refundH2HDraw } from '../gamesession/h2h.helper'
 
 function generateRoomCode(): string {
   return crypto.randomBytes(3).toString('hex').toUpperCase()
@@ -42,26 +43,7 @@ async function handleGameOver(roomId: string, winnerId: string | null, stake: nu
 
   // 2. If draw, return 90% of stakes (10% platform fee always applies)
   if (stake > 0 && !winnerId) {
-    const refundAmount = stake * 0.9
-    const players = [room.host_id, room.guest_id].filter(id => id && id !== 'bot')
-    
-    for (const uid of players) {
-      await supabaseAdmin.rpc('increment_wallet_balance', {
-        p_user_id: uid,
-        p_amount: refundAmount,
-      })
-
-      const { data: updatedWallet } = await supabaseAdmin.from('wallets').select('balance').eq('user_id', uid).single();
-
-      await supabaseAdmin.from('transactions').insert({
-        user_id: uid,
-        type: 'bonus',
-        amount: refundAmount,
-        status: 'successful',
-        reference: `PLZ-SOCCER-DRAW-${roomId}`,
-        meta: { reason: 'Game draw refund (90%)', post_balance: updatedWallet?.balance || 0 }
-      })
-    }
+    await refundH2HDraw({ gameSlug: 'soccer', roomId, userIds: [room.host_id, room.guest_id], stake, refTag: 'SOCCER' })
   }
 }
 

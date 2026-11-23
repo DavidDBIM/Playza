@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '../../config/supabase'
 import crypto from 'crypto'
 import { getBotLudoMove, SYSTEM_BOT_ID } from './bot'
+import { refundH2HDraw } from '../gamesession/h2h.helper'
 
 export type PieceColor = "red" | "green" | "yellow" | "blue";
 export type PlayerSide = "host" | "guest";
@@ -93,26 +94,7 @@ async function handleGameOver(roomId: string, winnerId: string | null, stake: nu
 
   // 4. If draw, return 90% of stakes to wallet (10% platform fee always applies)
   if (stake > 0 && !winnerId) {
-    const refundAmount = stake * 0.9
-    for (const uid of [room.host_id, room.guest_id]) {
-      if (uid && uid !== SYSTEM_BOT_ID) {
-        await supabaseAdmin.rpc('increment_wallet_balance', {
-          p_user_id: uid,
-          p_amount: refundAmount,
-        })
-        
-        const { data: updatedWallet } = await supabaseAdmin.from('wallets').select('balance').eq('user_id', uid).single();
-
-        await supabaseAdmin.from('transactions').insert({
-          user_id: uid,
-          type: 'bonus',
-          amount: refundAmount,
-          status: 'successful',
-          reference: `PLZ-LUDO-DRAW-${roomId}`,
-          meta: { reason: 'Game draw refund (90%)', post_balance: updatedWallet?.balance || 0 }
-        })
-      }
-    }
+    await refundH2HDraw({ gameSlug: 'ludo', roomId, userIds: [room.host_id, room.guest_id], stake, refTag: 'LUDO' })
   }
 }
 

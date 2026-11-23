@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { NavLink, useParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import type { UserProfile } from '@/context/auth';
 import { Medal } from 'lucide-react';
 import { ZASymbol } from '@/components/currency/ZASymbol';
@@ -42,11 +43,21 @@ const H2HWinner = ({ room, user, localWinnerId, isSyncing, backTo = "/h2h", back
   const { gameType } = useParams<{ gameType?: string }>();
   const nextBattleTo = gameType ? `/h2h/${gameType}` : backTo;
 
+  const queryClient = useQueryClient();
   useEffect(() => {
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
-  }, []);
+    // The payout / draw refund was credited server-side the moment the match
+    // ended — refresh the balance everywhere so the new amount shows right away.
+    const refresh = () => {
+      queryClient.invalidateQueries({ queryKey: ['wallet'] });
+      queryClient.invalidateQueries({ queryKey: ['profile'] });
+    };
+    refresh();
+    const t = window.setTimeout(refresh, 1800);
+    return () => window.clearTimeout(t);
+  }, [queryClient]);
 
   const finalWinnerId = room.winner_id || localWinnerId;
   const isWinner = finalWinnerId === user?.id;
@@ -55,10 +66,13 @@ const H2HWinner = ({ room, user, localWinnerId, isSyncing, backTo = "/h2h", back
   const totalPrize = room.stake * 2;
   const platformFee = totalPrize * 0.1;
   const winningAmount = totalPrize - platformFee;
+  // Draw: both players get their stake back minus the 10% platform fee.
+  const drawFee = room.stake * 0.1;
+  const drawRefund = room.stake - drawFee;
 
   return (
     <div className="w-full flex items-center justify-center relative overflow-visible px-4 py-8 md:px-0 md:py-10">
-      <div className={`absolute top-0 inset-x-0 h-75 md:h-150 w-full ${isWinner ? 'bg-primary/5' : 'bg-red-500/5'} rounded-full -z-1`}></div>
+      <div className={`absolute top-0 inset-x-0 h-75 md:h-150 w-full ${isWinner ? 'bg-primary/5' : isDraw ? 'bg-slate-500/5' : 'bg-red-500/5'} rounded-full -z-1`}></div>
       
       <div className="relative z-10 w-full max-w-3xl text-center space-y-8 md:space-y-12 px-4 md:px-0">
         <div className="relative flex flex-col items-center">
@@ -88,12 +102,18 @@ const H2HWinner = ({ room, user, localWinnerId, isSyncing, backTo = "/h2h", back
         {/* Reward Stats */}
         <div className="bg-white/80 dark:bg-slate-900/40 p-6 md:p-10 rounded-3xl border border-black/5 dark:border-white/10 text-center relative overflow-hidden mx-2 md:mx-0 shadow-2xl">
             <p className="text-[10px] font-black uppercase tracking-[0.5em] text-slate-500 italic mb-4 md:mb-6">
-              {isWinner ? "Match Reward" : isDraw ? "Match Result" : "Prize Pool Lost"}
+              {isWinner ? "Match Reward" : isDraw ? "Draw · Stake Returned" : "Prize Pool Lost"}
             </p>
-            <div className={`font-headline text-3xl md:text-8xl font-black italic tracking-tighter leading-none mb-6 font-headline ${isWinner ? 'text-secondary' : isDraw ? 'text-white' : 'text-red-500'}`}>
-              {isWinner ? `+${winningAmount.toFixed(0)}` : isDraw ? "0" : `-${room.stake}`} <span className="text-[10px] md:text-2xl not-italic font-sans opacity-50 uppercase tracking-widest"><ZASymbol className="inline-block scale-110 md:scale-125 ml-1 md:ml-2" /></span>
+            <div className={`font-headline text-3xl md:text-8xl font-black italic tracking-tighter leading-none mb-6 font-headline ${isWinner ? 'text-secondary' : isDraw ? 'text-slate-900 dark:text-white' : 'text-red-500'}`}>
+              {isWinner ? `+${winningAmount.toFixed(0)}` : isDraw ? `+${drawRefund.toFixed(0)}` : `-${room.stake}`} <span className="text-[10px] md:text-2xl not-italic font-sans opacity-50 uppercase tracking-widest"><ZASymbol className="inline-block scale-110 md:scale-125 ml-1 md:ml-2" /></span>
             </div>
             
+            {isDraw && (
+              <p className="-mt-2 mb-6 text-xs md:text-base font-bold text-slate-500 dark:text-slate-300">
+                Your {room.stake} stake is back in your wallet, minus the 10% platform fee ({drawFee.toFixed(0)}).
+              </p>
+            )}
+
             {!isWinner && !isDraw && (
               <div className="mb-6 animate-in fade-in slide-in-from-top-2 duration-700">
                 <p className="text-sm md:text-lg font-bold text-slate-900 dark:text-slate-100 italic leading-snug">

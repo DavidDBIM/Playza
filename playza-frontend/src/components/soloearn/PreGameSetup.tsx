@@ -19,12 +19,12 @@ export const PreGameSetup = ({ game, onBack, onStart }: GameProps) => {
         onClick={onBack}
         className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-4 text-xs font-black uppercase tracking-widest"
       >
-        <ArrowLeft className="w-3.5 h-3.5" /> Back to Hub
+        <ArrowLeft className="w-3.5 h-3.5" /> Back
       </button>
 
       {/* Cinematic hero — banner with the game title overlaid, instead of a
           side-by-side thumbnail box that reads like a plain settings form */}
-      <div className="relative h-44 md:h-56 rounded-3xl overflow-hidden border border-border shadow-xl">
+      <div className="relative h-36 md:h-44 rounded-3xl overflow-hidden border border-border shadow-xl">
         <img src={game.thumbnail} alt={game.title} className="w-full h-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black/10" />
         <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-transparent" />
@@ -38,16 +38,14 @@ export const PreGameSetup = ({ game, onBack, onStart }: GameProps) => {
         </div>
       </div>
 
-      <p className="text-sm text-muted-foreground leading-relaxed mt-4 mb-6 px-1">
-        {game.description}
-      </p>
+      <div className="h-4" />
 
       {/* Stake selector — one unified card instead of a bare input plus a
           row of quick-pick buttons underneath it */}
       <div className="glass-card border border-border rounded-2xl p-5 md:p-6 space-y-5">
         <div className="space-y-3">
           <label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-1.5">
-            <Zap className="w-3 h-3 text-primary" /> Entry Stake
+            <Zap className="w-3 h-3 text-primary" /> Stake
           </label>
 
           <div className="grid grid-cols-4 gap-2">
@@ -90,12 +88,12 @@ export const PreGameSetup = ({ game, onBack, onStart }: GameProps) => {
             </div>
             <div>
               <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground leading-none mb-1">
-                Best Case Payout
+                Win up to
               </p>
               <p className="text-lg font-black text-primary flex items-center gap-1 leading-none">
                 <ZASymbol className="text-sm" />
                 {(stakeNum * 2).toLocaleString()}
-                <span className="text-[10px] text-muted-foreground font-bold ml-1">at 2.0×</span>
+                <span className="text-[10px] text-muted-foreground font-bold ml-1">2.0×</span>
               </p>
             </div>
           </div>
@@ -106,7 +104,7 @@ export const PreGameSetup = ({ game, onBack, onStart }: GameProps) => {
           disabled={stakeNum <= 0}
           className="w-full h-13 rounded-xl text-sm font-black uppercase tracking-widest text-primary-foreground shadow-lg shadow-primary/25"
         >
-          Enter Arena
+          Play
         </Button>
       </div>
 
@@ -118,15 +116,14 @@ export const PreGameSetup = ({ game, onBack, onStart }: GameProps) => {
               <ZASymbol className="text-3xl text-primary" />
             </div>
             <h3 className="font-heading font-black text-xl text-foreground uppercase tracking-wider mb-2">
-              Confirm Entry
+              Start game?
             </h3>
             <p className="text-sm text-muted-foreground mb-6">
-              You are about to stake{" "}
               <strong className="text-foreground inline-flex items-center gap-0.5">
                 <ZASymbol className="text-xs" />
                 {stakeNum}
               </strong>{" "}
-              on this run. Are you sure you want to proceed?
+              will be staked on this run.
             </p>
             <div className="flex gap-3 w-full">
               <Button
@@ -149,7 +146,7 @@ export const PreGameSetup = ({ game, onBack, onStart }: GameProps) => {
                   }
                 }}
               >
-                {isStarting ? "Starting..." : "Start Game"}
+                {isStarting ? "Starting..." : "Play"}
               </Button>
             </div>
           </div>
