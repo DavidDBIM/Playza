@@ -1,4 +1,4 @@
-import { Swords, Zap, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Swords } from 'lucide-react';
 import { ZASymbol } from '@/components/currency/ZASymbol';
 import { timeAgo } from '@/utils/time-ago';
 import type { ChessRoom } from '@/types/chess';
@@ -17,162 +17,86 @@ interface QuickMatchViewProps {
   setView: (view: 'hub' | 'quick' | 'invite' | 'bot') => void;
 }
 
+const card = "rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-sm p-5";
+
 const QuickMatchView = ({
-  publicRooms,
-  quickViewMode,
-  setQuickViewMode,
-  stakeValue,
-  setStakeValue,
-  customStake,
-  setCustomStake,
-  handleQuickMatch,
-  setConfirmingAction,
-  isBtnLoading,
-  setView,
+  publicRooms, quickViewMode, setQuickViewMode, stakeValue, setStakeValue, customStake, setCustomStake,
+  handleQuickMatch, setConfirmingAction, isBtnLoading, setView,
 }: QuickMatchViewProps) => {
+  const stake = parseInt(customStake) || stakeValue;
+  const showList = quickViewMode === 'list' && publicRooms.length > 0;
+
   return (
-    <div className="w-full max-w-xl mx-auto px-2 md:px-0">
-      <button
-        onClick={() => setView("hub")}
-        className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 dark:hover:text-white mb-6 md:mb-8"
-      >
-        ← Back
+    <div className="w-full max-w-md mx-auto px-4 py-2">
+      <button onClick={() => setView("hub")} className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white mb-4">
+        <ArrowLeft className="w-4 h-4" /> Back
       </button>
 
-      <div className="w-full relative p-0 md:p-1 rounded-none md:rounded-xl border border-indigo-500/10">
-        <section className="w-full bg-white dark:bg-slate-900 rounded-none md:rounded-xl p-4 md:p-12 border-y md:border border-black/5 dark:border-white/10 space-y-8 md:space-y-12 text-center">
-          {quickViewMode === 'list' && publicRooms.length > 0 ? (
-            <div className="space-y-6">
-              <div className="text-center">
-                <h3 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white leading-none">Online players</h3>
-              </div>
-              
-              <div className="space-y-3 max-h-80 overflow-y-auto no-scrollbar pr-1">
-                {publicRooms.map((room) => (
-                  <button
-                    key={room.id}
-                    onClick={() => setConfirmingAction({ type: 'join', stake: room.stake, code: room.code })}
-                    className="w-full flex items-center justify-between p-2 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl overflow-hidden border border-black/5 dark:border-white/10">
-                        <img src={room.host?.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${room.host?.username}`} alt={room.host?.username} loading="lazy" className="w-full h-full object-cover" />
-                      </div>
-                      <div className="text-left text-[10px]">
-                        <span className="block font-black text-slate-900 dark:text-white uppercase tracking-tight truncate max-w-32">{room.host?.username || "Player"}</span>
-                        <span className="block text-[8px] font-bold text-slate-500 uppercase tracking-widest">{timeAgo(room.created_at)} · CHESS</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                         <div className="flex items-center gap-1 text-[10px] md:text-sm font-black text-indigo-500 dark:text-indigo-400">
-                           {room.stake} <ZASymbol className="w-2.5 h-2.5" />
-                         </div>
-                         <span className="text-[7px] text-slate-600 font-bold uppercase tracking-tighter block">STAKE</span>
-                      </div>
-                      <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center text-slate-950">
-                         <Swords size={16} />
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
+      <h2 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white mb-4">Online player</h2>
 
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-black/5 dark:border-white/5"></span></div>
-                <div className="relative flex justify-center"><span className="px-4 bg-white dark:bg-slate-900 text-[10px] font-black text-slate-500 uppercase tracking-widest">or</span></div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                 <button 
-                   onClick={() => setQuickViewMode('create')}
-                   className="bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10 text-slate-500 dark:text-slate-400 font-black py-4 rounded-xl text-[10px] tracking-widest uppercase italic"
-                 >
-                   Create match
-                 </button>
-                 <button 
-                   onClick={handleQuickMatch}
-                   className="bg-indigo-500 text-white font-black py-4 rounded-xl text-[10px] tracking-widest uppercase italic"
-                 >
-                   Find player
-                 </button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {publicRooms.length > 0 && quickViewMode === 'create' && (
-                <button 
-                  onClick={() => setQuickViewMode('list')}
-                  className="text-[10px] font-black text-indigo-500 dark:text-indigo-400 hover:text-slate-900 dark:hover:text-white mb-2 uppercase tracking-widest flex items-center gap-2"
-                >
-                  ← Back to Challengers
-                </button>
-              )}
-              <div className="space-y-6 md:space-y-8">
-                {/* Stake card — one unified block (chips + custom input +
-                    prize preview) instead of separate loose pieces, matching
-                    the Solo Earn stake screen's visual language */}
-                <div className="glass-card border border-black/5 dark:border-white/10 rounded-2xl p-5 md:p-6 space-y-5 text-left">
-                  <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 flex items-center gap-1.5">
-                    <Zap className="w-3 h-3 text-indigo-500" /> Stake
-                  </label>
-
-                  <div className="grid grid-cols-3 gap-2 md:gap-3">
-                    {[100, 200, 500].map((val) => (
-                      <button
-                        key={val}
-                        onClick={() => { setStakeValue(val); setCustomStake(''); }}
-                        className={`py-3 md:py-4 rounded-xl font-headline font-black text-base md:text-xl border-2 transition-all ${stakeValue === val && !customStake ? "bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-500/25" : "bg-black/5 dark:bg-white/5 border-transparent text-slate-700 dark:text-white/70 hover:border-indigo-500/30"}`}
-                      >
-                        {val}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="relative">
-                    <input
-                      value={customStake}
-                      onChange={(e) => setCustomStake(e.target.value)}
-                      className="w-full h-12 bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 rounded-xl pl-9 pr-4 font-black text-base text-slate-900 dark:text-white focus:border-indigo-500 outline-none tracking-tight text-center placeholder:font-normal placeholder:text-xs"
-                      placeholder="Custom amount"
-                      type="number"
-                    />
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-indigo-500">
-                      <ZASymbol className="text-sm" />
-                    </span>
-                  </div>
-
-                  {/* Prize preview */}
-                  <div className="flex items-center justify-between rounded-xl bg-indigo-500/5 border border-indigo-500/15 p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-indigo-500/10 flex items-center justify-center shrink-0">
-                        <TrendingUp className="w-4 h-4 text-indigo-500" />
-                      </div>
-                      <div>
-                        <span className="text-[9px] text-slate-500 font-black uppercase tracking-widest block leading-none mb-1">
-                          You win
-                        </span>
-                        <span className="text-lg font-black text-indigo-500 dark:text-indigo-400 flex items-center gap-1 leading-none">
-                          <ZASymbol className="text-sm" />
-                          {Math.round((parseInt(customStake) || stakeValue) * 1.8)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
+      {showList ? (
+        <div className="space-y-3">
+          <div className="space-y-2.5 max-h-96 overflow-y-auto no-scrollbar">
+            {publicRooms.map((room) => (
               <button
-                onClick={handleQuickMatch}
-                disabled={isBtnLoading}
-                className="w-full bg-indigo-500 disabled:opacity-50 text-white font-black py-5 md:py-7 rounded-xl text-lg md:text-xl tracking-[0.1em] uppercase italic flex items-center justify-center gap-3 border-b-4 border-indigo-700 active:translate-y-1 active:border-b-0"
+                key={room.id}
+                onClick={() => setConfirmingAction({ type: 'join', stake: room.stake, code: room.code })}
+                className="w-full flex items-center gap-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-3 text-left active:scale-[0.98] hover:border-indigo-300 transition"
               >
-                Find online player
+                <img src={room.host?.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${room.host?.username}`} alt="" loading="lazy" className="w-11 h-11 rounded-xl object-cover bg-slate-100" />
+                <span className="flex-1 min-w-0">
+                  <span className="block font-bold text-slate-900 dark:text-white truncate">{room.host?.username || "Player"}</span>
+                  <span className="block text-xs font-medium text-slate-500">{timeAgo(room.created_at)}</span>
+                </span>
+                <span className="text-right">
+                  <span className="flex items-center justify-end gap-1 font-black text-slate-900 dark:text-white"><ZASymbol className="text-xs" />{room.stake}</span>
+                  <span className="text-xs font-medium text-slate-500">stake</span>
+                </span>
+                <span className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center"><Swords size={16} /></span>
               </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <button onClick={() => setQuickViewMode('create')} className="h-12 rounded-2xl border border-slate-300 dark:border-white/15 font-bold text-slate-800 dark:text-white active:scale-[0.98]">New match</button>
+            <button onClick={handleQuickMatch} className="h-12 rounded-2xl bg-indigo-600 text-white font-bold active:scale-[0.98]">Find player</button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className={card}>
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Stake</p>
+            <div className="grid grid-cols-3 gap-2.5">
+              {[100, 200, 500].map((val) => {
+                const on = stakeValue === val && !customStake;
+                return (
+                  <button key={val} onClick={() => { setStakeValue(val); setCustomStake(''); }}
+                    className={`h-14 rounded-2xl font-black text-lg transition active:scale-95 ${on ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/25" : "bg-slate-100 dark:bg-white/5 text-slate-800 dark:text-white"}`}>
+                    {val}
+                  </button>
+                );
+              })}
             </div>
+            <div className="relative mt-3">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2"><ZASymbol className="text-sm" /></span>
+              <input value={customStake} onChange={(e) => setCustomStake(e.target.value)} type="number" inputMode="numeric" placeholder="Other amount"
+                className="w-full h-12 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/30 pl-12 pr-4 font-bold text-slate-900 dark:text-white outline-none focus:border-indigo-500" />
+            </div>
+            <div className="mt-4 flex items-center justify-between rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3">
+              <span className="text-sm font-bold text-emerald-800 dark:text-emerald-300">You win</span>
+              <span className="flex items-center gap-1 text-lg font-black text-emerald-700 dark:text-emerald-300"><ZASymbol className="text-sm" />{Math.round(stake * 1.8)}</span>
+            </div>
+          </div>
+
+          <button onClick={handleQuickMatch} disabled={isBtnLoading}
+            className="w-full h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-base font-black shadow-lg shadow-indigo-600/25 active:scale-[0.98] flex items-center justify-center gap-2">
+            {isBtnLoading ? <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : "Find online player"}
+          </button>
+
+          {publicRooms.length > 0 && (
+            <button onClick={() => setQuickViewMode('list')} className="w-full text-sm font-bold text-indigo-600 dark:text-indigo-400 py-1">See players waiting ({publicRooms.length})</button>
           )}
-        </section>
-      </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -192,16 +192,9 @@ const H2HZone = () => {
               loading={loading}
             />
           ) : !room && gameType !== "arena-duel" ? (
-            <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6">
-              <div className="w-10 h-10 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-              <div className="text-center">
-                <h3 className="text-[10px] md:text-sm lg:text-xl font-black uppercase tracking-widest italic text-indigo-500 dark:text-indigo-400">
-                  Loading Warzone
-                </h3>
-                <p className="text-slate-500 text-[10px] md:text-xs mt-1 uppercase font-bold tracking-widest">
-                  Preparing your battle room...
-                </p>
-              </div>
+            <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+              <div className="w-10 h-10 border-[3px] border-indigo-600 border-t-transparent rounded-full animate-spin" />
+              <p className="text-base font-bold text-slate-700 dark:text-slate-200">Loading match…</p>
             </div>
           ) : (
             <div className="w-full">
