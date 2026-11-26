@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Loader2 } from 'lucide-react';
 import { ZASymbol } from '@/components/currency/ZASymbol';
 
@@ -17,14 +19,24 @@ const COPY = {
 
 // One short confirmation: how much you put in, how much you can win, one warning.
 const ActionConfirmationModal = ({ confirmingAction, onCancel, onConfirm, isLoading }: ActionConfirmationModalProps) => {
+  const open = !!confirmingAction;
+  // Lock page scroll behind the sheet while it is open.
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [open]);
+
   if (!confirmingAction) return null;
   const { type, stake } = confirmingAction;
   const copy = COPY[type];
   const win = Math.round(stake * 1.8);
 
-  return (
-    <div className="fixed inset-0 z-200 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm sm:p-4" onClick={onCancel}>
-      <div className="w-full sm:max-w-sm bg-white dark:bg-slate-950 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl p-5 pb-7 sm:p-6" onClick={(e) => e.stopPropagation()}>
+  // Portal into <body> so it always sits above the top bar and bottom navigation on phones.
+  return createPortal(
+    <div className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm sm:p-4" onClick={onCancel}>
+      <div className="w-full sm:max-w-sm max-h-[92dvh] overflow-y-auto bg-white dark:bg-slate-950 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-200 dark:bg-white/15 sm:hidden" />
         <h2 className="text-xl font-black tracking-tight text-slate-900 dark:text-white text-center">{copy.title}</h2>
 
@@ -53,7 +65,8 @@ const ActionConfirmationModal = ({ confirmingAction, onCancel, onConfirm, isLoad
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

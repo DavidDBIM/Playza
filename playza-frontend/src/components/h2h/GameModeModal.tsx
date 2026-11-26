@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X, Globe, Link2, ChevronRight } from "lucide-react";
 
 interface GameModeModalProps {
@@ -9,6 +11,14 @@ interface GameModeModalProps {
 // Two clear choices, one short line each. Bottom sheet on phones, centred card
 // on desktop; works on white and dark backgrounds.
 const GameModeModal = ({ isOpen, onClose, onSelectMode }: GameModeModalProps) => {
+  // Lock page scroll behind the sheet while it is open.
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const options = [
@@ -16,10 +26,12 @@ const GameModeModal = ({ isOpen, onClose, onSelectMode }: GameModeModalProps) =>
     { mode: "invite" as const, title: "Invite friend", sub: "Share a private code", Icon: Link2, tone: "bg-emerald-600 text-white" },
   ];
 
-  return (
-    <div className="fixed inset-0 z-200 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm sm:p-4" onClick={onClose}>
+  // Rendered into <body> (a portal) so the sheet always sits above the app's top bar and
+  // bottom navigation — inside the page it was being stacked underneath them on phones.
+  return createPortal(
+    <div className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm sm:p-4" onClick={onClose}>
       <div
-        className="w-full sm:max-w-sm bg-white dark:bg-slate-950 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl p-5 pb-7 sm:p-6"
+        className="w-full sm:max-w-sm max-h-[92dvh] overflow-y-auto bg-white dark:bg-slate-950 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-200 dark:bg-white/15 sm:hidden" />
@@ -49,7 +61,8 @@ const GameModeModal = ({ isOpen, onClose, onSelectMode }: GameModeModalProps) =>
           ))}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 
