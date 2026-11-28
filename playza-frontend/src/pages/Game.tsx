@@ -140,7 +140,11 @@ const Game = () => {
     );
   }
 
+  const isH2H = game.mode === "Head to Head";
+
   const handleJoinSession = () => {
+    // Head-to-Head games start from the H2H flow (online player / invite friend)
+    if (isH2H) { navigate(`/h2h/${slug}`); return; }
     // Navigate directly to the match session page instead of opening the modal here
     navigate(`/games/${slug}/session`);
   };
@@ -162,7 +166,7 @@ const Game = () => {
   };
 
   const tabs = [
-    { id: "sessions", label: "Sessions", icon: MdTimeline },
+    ...(isH2H ? [] : [{ id: "sessions", label: "Sessions", icon: MdTimeline }]),
     { id: "about", label: "About", icon: MdInfo },
     { id: "rules", label: "Rules", icon: MdRule },
   ];
@@ -175,6 +179,7 @@ const Game = () => {
         activePlayers={totalPlayers}
         sessions={sessions} 
         onJoin={handleJoinSession} 
+        playLabel={isH2H ? `Play ${game.title}` : undefined}
       />
 
       <div className="flex border-b border-slate-200 dark:border-white/10">
@@ -197,7 +202,7 @@ const Game = () => {
         ))}
       </div>
 
-      {activeTab === "sessions" && (
+      {!isH2H && activeTab === "sessions" && (
         <SessionsTab
           sessions={sessions}
           onJoin={handleJoinSession}
@@ -205,7 +210,7 @@ const Game = () => {
           isLoading={sessionsLoading}
         />
       )}
-      {activeTab === "about" && <AboutGameTab game={game} />}
+      {(activeTab === "about" || (isH2H && activeTab === "sessions")) && <AboutGameTab game={game} />}
       {activeTab === "rules" && <RulesTab game={game} />}
 
       {selectedSession && (

@@ -1,13 +1,5 @@
 import { useEffect } from "react";
-import {
-  MdEdit,
-  MdShare,
-  MdPerson,
-  MdSettings,
-  MdSecurity,
-  MdCardGiftcard,
-  MdMilitaryTech,
-} from "react-icons/md";
+import { MdEdit, MdShare, MdPerson, MdSettings, MdSecurity, MdChevronRight, MdVerified } from "react-icons/md";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { useProfile } from "../hooks/profile/useProfile";
@@ -16,6 +8,14 @@ import { type User } from "@/api/users.api";
 import { ZASymbol } from "@/components/currency/ZASymbol";
 import { ProfileSkeleton } from "@/components/skeletons/ProfileSkeleton";
 import SEO from "@/components/SEO";
+
+// Tier thresholds are on PZA points.
+const TIERS = [
+  { label: "Bronze", min: 0, next: 5000, chip: "bg-amber-100 text-amber-800" },
+  { label: "Silver", min: 5000, next: 25000, chip: "bg-slate-200 text-slate-700" },
+  { label: "Gold", min: 25000, next: 100000, chip: "bg-yellow-100 text-yellow-800" },
+  { label: "Platinum", min: 100000, next: null, chip: "bg-cyan-100 text-cyan-800" },
+] as const;
 
 const Profile = () => {
   const { user, isLoading: authLoading } = useAuth();
@@ -37,9 +37,7 @@ const Profile = () => {
     { label: "Security", icon: <MdSecurity />, to: "security" },
   ];
 
-  if (authLoading || profileLoading) {
-    return <ProfileSkeleton />;
-  }
+  if (authLoading || profileLoading) return <ProfileSkeleton />;
 
   const profile: User | null = profileData
     ? {
@@ -63,156 +61,97 @@ const Profile = () => {
     : (user as User | null);
 
   const pts = profile?.pza_points ?? 0;
-  const tier =
-    pts < 5000   ? { label: "BRONZE",   color: "bg-amber-700 text-white border-amber-800 shadow-amber-900/40" } :
-    pts < 25000  ? { label: "SILVER",   color: "bg-slate-400 text-white border-slate-500 shadow-slate-500/40" } :
-    pts < 100000 ? { label: "GOLD",     color: "bg-yellow-400 text-yellow-900 border-yellow-500 shadow-yellow-500/40" } :
-                   { label: "PLATINUM", color: "bg-cyan-500 text-white border-cyan-600 shadow-cyan-500/40" };
+  const tier = [...TIERS].reverse().find((t) => pts >= t.min) ?? TIERS[0];
+  const progress = tier.next ? Math.min(100, Math.round(((pts - tier.min) / (tier.next - tier.min)) * 100)) : 100;
+  const balance = profile?.wallet?.balance ?? 0;
+  const fullName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ");
+  const onSettings = location.pathname.includes("/profile/settings");
+
+  const card = "rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10";
 
   return (
-    <div className="flex-1 pb-24 md:pb-10 transition-all duration-500">
-      <SEO
-        title="My Profile"
-        description="View and manage your Playza profile. Update your details, check your stats and manage account settings."
-        url="/profile"
-        noIndex
-      />
+    <div className="relative flex-1 min-w-0 pb-28 md:pb-12">
+      <SEO title="My Profile" description="View and manage your Playza profile. Update your details, check your stats and manage account settings." url="/profile" noIndex />
 
-      {/* ── COMPACT PROFILE HEADER ── */}
-      <div className="glass-card rounded-xl p-3 md:p-6 mb-3 md:mb-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 blur-[100px] rounded-full -mr-32 -mt-32 pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-48 h-48 bg-secondary/10 blur-[80px] rounded-full -ml-24 -mb-24 pointer-events-none" />
+      <div className="mx-auto w-full max-w-5xl px-3 sm:px-4 pt-2">
+        <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-white mb-4">Profile</h1>
 
-        <div className="relative z-10 flex items-start gap-3 md:gap-6">
-          {/* Avatar */}
-          <div className="relative shrink-0">
-            <div className="size-16 md:size-24 rounded-xl border-2 border-white/10 shadow-xl overflow-hidden bg-slate-100 dark:bg-white/5 flex items-center justify-center">
-              {profile?.avatar_url ? (
-                <img src={profile.avatar_url} alt={profile.username} className="w-full h-full object-cover" />
-              ) : (
-                <MdPerson className="size-10 text-primary/50" />
-              )}
-            </div>
-            <div className={`absolute -bottom-2 -right-2 text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-widest shadow-lg border-2 ${tier.color}`}>
-              {tier.label}
-            </div>
-          </div>
-
-          {/* Info */}
-          <div className="flex-1 min-w-0">
-            <h1 className="text-slate-900 dark:text-white text-base md:text-2xl font-black tracking-tight italic leading-none truncate">
-              {profile?.username?.toLowerCase()}
-            </h1>
-            {(profile?.first_name || profile?.last_name) && (
-              <p className="text-slate-600 dark:text-slate-400 text-xs font-bold mt-0.5 truncate">
-                {profile?.first_name} {profile?.last_name}
-              </p>
-            )}
-            <p className="text-slate-500 dark:text-slate-500 text-[10px] font-medium mt-0.5 truncate">
-              {profile?.email}
-            </p>
-            <div className="flex items-center gap-3 mt-2 flex-wrap">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/20">
-                <MdMilitaryTech className="text-primary text-sm" />
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">PZA</span>
-                <span className="text-xs font-black text-primary">{pts.toLocaleString()}</span>
+        <div className="grid gap-4 lg:grid-cols-[340px_1fr] lg:gap-6 items-start">
+          {/* ── Left column: identity, balance, referral ── */}
+          <div className="space-y-4">
+            <section className={`${card} p-5 shadow-[0_10px_34px_-16px_rgba(15,23,42,0.22)]`}>
+              <div className="flex items-center gap-4">
+                <div className="size-[72px] shrink-0 rounded-full overflow-hidden bg-linear-to-br from-[#2f5bff] to-cyan-400 flex items-center justify-center text-white text-3xl font-black">
+                  {profile?.avatar_url ? <img src={profile.avatar_url} alt={profile.username} className="w-full h-full object-cover" /> : (profile?.username?.charAt(0).toUpperCase() || <MdPerson />)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-xl font-black text-slate-900 dark:text-white truncate">{profile?.username}</h2>
+                  {fullName && <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">{fullName}</p>}
+                  <p className="text-xs font-medium text-slate-500 truncate">{profile?.email}</p>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-green-500/10 border border-green-500/20">
-                <ZASymbol className="text-green-500 text-sm" />
-                <span className="text-xs font-black text-green-500">{(profile?.wallet?.balance ?? 0).toLocaleString()}</span>
+
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                {profile?.is_email_verified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-1 text-[11px] font-bold"><MdVerified className="text-sm" /> Verified</span>
+                )}
+                <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${tier.chip}`}>{tier.label}</span>
               </div>
-            </div>
-          </div>
 
-          {/* Actions */}
-          <div className="flex flex-col gap-1.5 shrink-0">
-            {!location.pathname.includes("/profile/settings") && (
-              <button
-                onClick={() => navigate("settings")}
-                className="flex items-center gap-1.5 px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-slate-900 dark:text-white text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all"
-              >
-                <MdEdit className="text-xs" />
-                <span className="hidden sm:inline">Edit</span>
-              </button>
-            )}
-            <button
-              onClick={() => { if (navigator.share) { navigator.share({ title: "Playza Profile", url: window.location.href }); } }}
-              className="flex items-center gap-1.5 px-3 py-2 bg-primary text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all shadow-md glow-accent"
-            >
-              <MdShare className="text-xs" />
-              <span className="hidden sm:inline">Share</span>
-            </button>
-          </div>
-        </div>
-      </div>
+              <div className="mt-4">
+                <div className="h-2 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+                  <div className="h-full rounded-full bg-[#2f5bff]" style={{ width: `${progress}%` }} />
+                </div>
+                <p className="mt-1.5 text-xs font-medium text-slate-500">
+                  {tier.next ? `${pts.toLocaleString()} / ${tier.next.toLocaleString()} points to next tier` : `${pts.toLocaleString()} points · top tier`}
+                </p>
+              </div>
 
-      {/* Mobile tab bar */}
-      <div className="-mx-1 md:hidden overflow-x-auto no-scrollbar mb-3 px-1">
-        <div className="flex gap-1.5 w-max">
-          {menuItems.map((item) => (
-            <NavLink
-              to={item.to}
-              key={item.label}
-              className={({ isActive }) =>
-                `flex items-center gap-1.5 px-3 py-2 rounded-xl transition-all font-black text-[10px] uppercase tracking-widest whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? "bg-primary text-white shadow-md glow-accent"
-                    : "bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-500"
-                }`
-              }
-            >
-              <span className="text-sm">{item.icon}</span>
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
-      </div>
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
+                {!onSettings ? (
+                  <button onClick={() => navigate("settings")} className="h-11 rounded-2xl border border-slate-300 dark:border-white/15 text-sm font-bold text-slate-800 dark:text-white flex items-center justify-center gap-1.5 active:scale-[0.98]">
+                    <MdEdit /> Edit
+                  </button>
+                ) : <span />}
+                <button
+                  onClick={() => { if (navigator.share) navigator.share({ title: "Playza Profile", url: window.location.href }); }}
+                  className={`h-11 rounded-2xl bg-[#2f5bff] text-white text-sm font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] ${onSettings ? "col-span-2" : ""}`}
+                >
+                  <MdShare /> Share
+                </button>
+              </div>
+            </section>
 
-      {/* Main layout */}
-      <div className="flex flex-col md:flex-row gap-2 md:gap-6">
-        {/* Desktop sidebar */}
-        <div className="hidden md:flex flex-col gap-2 w-56 shrink-0">
-          <div className="glass-card rounded-2xl p-2 space-y-0.5">
-            {menuItems.map((item) => (
-              <NavLink
-                to={item.to}
-                key={item.label}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-bold text-sm ${
-                    isActive
-                      ? "bg-primary text-white shadow-lg glow-accent scale-[1.01]"
-                      : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
-                  }`
-                }
-              >
-                <span className="text-base">{item.icon}</span>
-                <span className="tracking-wide text-xs">{item.label}</span>
-              </NavLink>
-            ))}
-          </div>
+            <section className="rounded-3xl bg-[#2f5bff] text-white p-5 shadow-lg shadow-[#2f5bff]/20">
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-100">Balance</p>
+              <p className="mt-1 flex items-center gap-2 text-4xl font-black tracking-tight"><ZASymbol className="text-2xl" />{balance.toLocaleString()}</p>
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
+                <button onClick={() => navigate("/wallet/deposit")} className="h-11 rounded-2xl bg-white text-[#2f5bff] text-sm font-black active:scale-[0.98]">Top up</button>
+                <button onClick={() => navigate("/wallet/withdraw")} className="h-11 rounded-2xl bg-white/20 text-white text-sm font-black active:scale-[0.98]">Withdraw</button>
+              </div>
+            </section>
 
-          {/* Referral card */}
-          <div className="glass-card rounded-2xl p-4 bg-linear-to-br from-primary/20 to-secondary/10 border-primary/20 relative overflow-hidden group">
-            <div className="absolute -right-6 -bottom-6 size-20 bg-primary/20 blur-2xl rounded-full group-hover:size-28 transition-all pointer-events-none" />
-            <div className="flex items-center gap-2 mb-1.5 relative z-10">
-              <MdCardGiftcard className="text-primary text-base" />
-              <h3 className="text-slate-900 dark:text-white font-black text-xs uppercase tracking-widest">Refer & Earn</h3>
-            </div>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-3 relative z-10 font-bold uppercase tracking-wider flex items-center gap-1 flex-wrap">
-              Get <ZASymbol className="text-[10px]" /> 500 per friend
-            </p>
-            <NavLink
-              to="/referral"
-              className="inline-flex items-center gap-1 px-3 py-1.5 bg-primary text-white rounded-lg text-[9px] font-black uppercase tracking-widest hover:brightness-110 transition-all relative z-10 shadow-md"
-            >
-              Invite Friends
+            <NavLink to="/referral" className={`${card} p-4 flex items-center justify-between bg-amber-50! border-amber-200! active:scale-[0.99]`}>
+              <span>
+                <span className="block font-black text-slate-900">Refer &amp; Earn</span>
+                <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-slate-600">Get <ZASymbol className="text-[11px]" /> 500 per friend</span>
+              </span>
+              <MdChevronRight className="text-2xl text-amber-600" />
             </NavLink>
           </div>
-        </div>
 
-        {/* Content */}
-        <div className="flex-1 min-w-0 animate-in fade-in slide-in-from-bottom-2 duration-300">
-          <Outlet />
+          {/* ── Right column: tabs + page ── */}
+          <div className="min-w-0 space-y-4">
+            <div className="flex gap-1 rounded-2xl bg-slate-100 dark:bg-white/5 p-1">
+              {menuItems.map((item) => (
+                <NavLink key={item.label} to={item.to}
+                  className={({ isActive }) => `flex-1 h-11 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold transition ${isActive ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-500"}`}>
+                  <span className="text-base">{item.icon}</span>{item.label}
+                </NavLink>
+              ))}
+            </div>
+            <div className="min-w-0"><Outlet /></div>
+          </div>
         </div>
       </div>
     </div>

@@ -109,7 +109,7 @@ const CategoryRow = ({ games, title, categorySlug, totalGames }: CategoryRowProp
               key={game.id}
               className="shrink-0 snap-start "
             >
-              <GamesCard {...game} />
+              <GamesCard {...game} openGamePage />
             </div>
           ))}
         </div>

@@ -2,8 +2,10 @@ import type { Game } from "@/types/types";
 import { Link } from "react-router";
 import { GiFlame } from "react-icons/gi";
 
-const GamesCard = (game: Game) => {
-  const { slug, title, thumbnail, sessions, badge, mode, id } = game;
+// `openGamePage`: used by the general "Games" sections. A Head-to-Head game shown there (Darts)
+// should open its game page like every other game there, not jump into the H2H hub.
+const GamesCard = (game: Game & { openGamePage?: boolean }) => {
+  const { slug, title, thumbnail, sessions, badge, mode, id, openGamePage } = game;
 
   // Head to Head and Solo Earn games have their own dedicated start flows
   // (choose a mode / pre-game setup) instead of the generic game details
@@ -11,7 +13,7 @@ const GamesCard = (game: Game) => {
   // clicking a game from Explore actually start the same way it does from
   // the H2H/Solo Earn hub, instead of landing somewhere that skips it.
   const destination =
-    mode === "Head to Head"
+    mode === "Head to Head" && !openGamePage
       ? `/h2h/${slug}`
       : mode === "Solo Earn"
         ? `/solo-earn?game=${id}`

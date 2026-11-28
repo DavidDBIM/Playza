@@ -161,7 +161,7 @@ const FullGame = () => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4">
             {filteredGames.map((g) => (
-              <GamesCard {...g} key={g.id} />
+              <GamesCard {...g} key={g.id} openGamePage />
             ))}
             {filteredGames.length === 0 && (
               <div className="col-span-full py-2 md:py-20 text-center">

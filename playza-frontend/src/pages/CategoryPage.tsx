@@ -107,7 +107,7 @@ const CategoryPage = () => {
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
         {filteredGames.length > 0 ? (
           filteredGames.map((game) => (
-            <GamesCard key={game.id} {...game} />
+            <GamesCard key={game.id} {...game} openGamePage />
           ))
         ) : (
           <div className="col-span-full py-2 md:py-20 text-center glass rounded-xl">

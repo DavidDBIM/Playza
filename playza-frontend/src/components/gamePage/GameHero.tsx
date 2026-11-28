@@ -9,9 +9,11 @@ interface GameHeroProps {
   activePlayers: number;
   sessions: Session[];
   onJoin: () => void;
+  // Head-to-Head games have no scheduled sessions — they are always playable.
+  playLabel?: string;
 }
 
-export const GameHero = ({ game, prizePool, activePlayers, sessions, onJoin }: GameHeroProps) => {
+export const GameHero = ({ game, prizePool, activePlayers, sessions, onJoin, playLabel }: GameHeroProps) => {
   const liveSession = sessions.find(s => {
     const now = new Date().getTime();
     const startTime = new Date(s.startTime).getTime();
@@ -23,7 +25,7 @@ export const GameHero = ({ game, prizePool, activePlayers, sessions, onJoin }: G
     const status = (s.status || '').toLowerCase();
     return status === 'live' || status === 'active' || status === 'ongoing' || status === 'starting soon';
   });
-  const hasLiveSession = !!liveSession;
+  const hasLiveSession = !!liveSession || !!playLabel;
 
   return (
     <section className="relative w-full min-h-95 md:min-h-120 lg:min-h-137.5 flex items-center overflow-hidden rounded-xl mb-6 md:mb-8 border border-slate-200 dark:border-white/5">
@@ -121,7 +123,7 @@ export const GameHero = ({ game, prizePool, activePlayers, sessions, onJoin }: G
                 disabled={!hasLiveSession}
                 className={`relative w-full md:w-auto bg-primary text-slate-900 font-black px-8 md:px-12 py-3 md:py-4 rounded-xl uppercase tracking-[0.2em] text-[10px] md:text-sm flex items-center justify-center gap-2 md:gap-3 overflow-hidden border border-primary/20 ${!hasLiveSession ? 'opacity-50 grayscale cursor-not-allowed' : 'hover:scale-[1.02] active:scale-95 transition-all'}`}
               >
-                <span>{hasLiveSession ? 'Enter Live Match Arena' : 'No Live Arena Available'}</span>
+                <span>{playLabel ?? (hasLiveSession ? 'Enter Live Match Arena' : 'No Live Arena Available')}</span>
                 <div className="relative flex items-center justify-center ml-2">
                   <MousePointer2 className="w-4 h-4 text-slate-900 relative z-10" />
                 </div>

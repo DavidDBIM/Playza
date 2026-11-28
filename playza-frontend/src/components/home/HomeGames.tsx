@@ -42,7 +42,7 @@ const HomeGames = ({ games, title, icon: Icon = Gamepad2, viewAllHref = "/games"
               key={game.id}
               className="shrink-0 snap-start"
             >
-              <GamesCard {...game} />
+              <GamesCard {...game} openGamePage />
             </div>
           ))}
         </div>
