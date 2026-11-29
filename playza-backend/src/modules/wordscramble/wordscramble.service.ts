@@ -168,7 +168,7 @@ export async function submitScore(roomId: string, userId: string, score: number,
         meta: { post_balance: updatedWallet?.balance || 0 }
       })
     } else if (!winnerId && room.stake > 0) {
-      await refundH2HDraw({ gameSlug: 'word-scramble', roomId, userIds: [room.host_id, room.guest_id], stake: room.stake, refTag: 'WSC' })
+      await refundH2HDraw({ gameSlug: 'word-scramble', roomId, userIds: [room.host_id, room.guest_id], stake: room.stake, refTag: 'WSC', historyName: 'Word Scramble' })
     }
 
     return { finished: true, winner_id: winnerId }

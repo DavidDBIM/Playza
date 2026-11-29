@@ -43,7 +43,7 @@ async function handleGameOver(roomId: string, winnerId: string | null, stake: nu
 
   // 2. If draw, return 90% of stakes (10% platform fee always applies)
   if (stake > 0 && !winnerId) {
-    await refundH2HDraw({ gameSlug: 'soccer', roomId, userIds: [room.host_id, room.guest_id], stake, refTag: 'SOCCER' })
+    await refundH2HDraw({ gameSlug: 'soccer', roomId, userIds: [room.host_id, room.guest_id], stake, refTag: 'SOCCER', historyName: 'Soccer' })
   }
 }
 

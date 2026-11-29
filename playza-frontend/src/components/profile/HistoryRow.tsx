@@ -20,7 +20,7 @@ const HistoryRow = ({ m }: { m: GameHistoryItem }) => {
   const initials = name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const time = new Date(m.played_at).toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit" });
 
-  const pill = win ? "bg-emerald-100 text-emerald-700" : draw ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300";
+  const pill = win ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" : draw ? "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300";
   const label = win ? "Won" : draw ? "Draw" : "Lost";
 
   return (
@@ -36,9 +36,9 @@ const HistoryRow = ({ m }: { m: GameHistoryItem }) => {
       </div>
       <div className="shrink-0 text-right">
         {m.winnings > 0 ? (
-          <p className={`flex items-center justify-end gap-1 text-[15px] font-black ${win ? "text-emerald-600" : "text-amber-600"}`}>+<ZASymbol className="text-xs" />{m.winnings.toLocaleString()}</p>
+          <p className={`flex items-center justify-end gap-1 text-[15px] font-black ${win ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>+<ZASymbol className="text-xs" />{m.winnings.toLocaleString()}</p>
         ) : (
-          <p className="text-sm font-bold text-slate-400">{draw ? "Stake returned" : "No payout"}</p>
+          <p className="text-sm font-bold text-slate-500 dark:text-slate-400">{draw ? "Stake returned" : "No payout"}</p>
         )}
         <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${pill}`}>{label}</span>
       </div>

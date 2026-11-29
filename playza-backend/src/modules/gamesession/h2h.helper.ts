@@ -47,8 +47,11 @@ export async function refundH2HDraw(opts: {
   userIds: Array<string | null | undefined>
   stake: number
   refTag: string
+  // Pass the game's display name for games that don't record their own draw in game_history.
+  // The row shows up in My Games as a draw with the refunded amount.
+  historyName?: string
 }) {
-  const { gameSlug, roomId, userIds, stake, refTag } = opts
+  const { gameSlug, roomId, userIds, stake, refTag, historyName } = opts
   if (!(stake > 0)) return
 
   const humans = Array.from(new Set(userIds.filter((id): id is string => !!id && UUID_RE.test(id) && id !== ZERO_UUID)))
@@ -80,6 +83,16 @@ export async function refundH2HDraw(opts: {
       continue
     }
     paidPlayers++
+
+    if (historyName) {
+      await supabaseAdmin.from('game_history').insert({
+        user_id: uid,
+        game_name: historyName,
+        status: 'draw',
+        winnings: refund,
+        played_at: new Date().toISOString(),
+      })
+    }
 
     const { data: wallet } = await supabaseAdmin.from('wallets').select('balance').eq('user_id', uid).single()
     await supabaseAdmin

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MdSearch, MdChevronLeft, MdChevronRight, MdHistory } from "react-icons/md";
-import { useGameHistory } from "@/hooks/profile/useProfile";
+import { useGameHistory, useGameStats } from "@/hooks/profile/useProfile";
+import { ZASymbol } from "@/components/currency/ZASymbol";
 import type { GameHistoryItem } from "@/api/profile.api";
 import HistoryRow from "./HistoryRow";
 import { groupByDay, resultOf } from "./historyUtils";
@@ -14,13 +15,11 @@ const Overview = () => {
   const [search, setSearch] = useState("");
 
   const { data: historyData, isLoading, isError, error } = useGameHistory(page, LIMIT);
+  const { data: lifetime } = useGameStats();
   const history = historyData?.history ?? [];
   const total = historyData?.total ?? 0;
   const totalPages = Math.ceil(total / LIMIT);
 
-  const wins = history.filter((m: GameHistoryItem) => resultOf(m).win).length;
-  const winRate = history.length > 0 ? Math.round((wins / history.length) * 100) : 0;
-  const best = history.reduce((max: number, m: GameHistoryItem) => Math.max(max, m.score || 0), 0);
 
   const filtered = history.filter((m: GameHistoryItem) => {
     const okSearch = (m.game_name || "").toLowerCase().includes(search.toLowerCase());
@@ -30,11 +29,12 @@ const Overview = () => {
     return okSearch;
   });
 
-  const stats = [
-    { label: "Games", value: total ? total.toLocaleString() : "–" },
-    { label: "Wins", value: wins || "–", tone: "text-emerald-600" },
-    { label: "Win rate", value: history.length ? `${winRate}%` : "–" },
-    { label: "Best score", value: best > 0 ? best.toLocaleString() : "–" },
+  const played = lifetime?.total_games ?? total;
+  const stats: { label: string; value: React.ReactNode; tone?: string }[] = [
+    { label: "Games", value: played ? played.toLocaleString() : "–" },
+    { label: "Wins", value: lifetime ? lifetime.wins.toLocaleString() : "–", tone: "text-emerald-700 dark:text-emerald-400" },
+    { label: "Win rate", value: lifetime && lifetime.wins + lifetime.losses > 0 ? `${lifetime.win_rate}%` : "–" },
+    { label: "Total won", value: lifetime ? <span className="inline-flex items-center gap-1"><ZASymbol className="text-base" />{lifetime.total_won.toLocaleString()}</span> : "–" },
   ];
 
   return (
@@ -60,7 +60,7 @@ const Overview = () => {
           <div className="relative flex-1">
             <MdSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg text-slate-400" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search games"
-              className="w-full h-12 sm:h-[48px] pl-10 pr-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/30 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-[#2f5bff]" />
+              className="w-full h-12 sm:h-[48px] pl-10 pr-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/30 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none focus:border-[#2f5bff]" />
           </div>
         </div>
 

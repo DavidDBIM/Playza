@@ -246,6 +246,40 @@ export async function removeBankAccount(userId: string, accountId: string) {
   return { message: 'Bank account removed' }
 }
 
+// Lifetime totals across the player's WHOLE history (the list endpoint is paged, so the
+// page can't work these out itself).
+export async function getGameStats(userId: string) {
+  let total = 0, wins = 0, losses = 0, draws = 0, totalWon = 0
+  const PAGE = 1000
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabaseAdmin
+      .from('game_history')
+      .select('status, winnings')
+      .eq('user_id', userId)
+      .order('played_at', { ascending: false })
+      .range(from, from + PAGE - 1)
+    if (error) throw error
+    if (!data || data.length === 0) break
+    for (const row of data as { status: string; winnings: number | null }[]) {
+      total++
+      const w = Number(row.winnings) || 0
+      if (row.status === 'draw') draws++
+      else if (row.status === 'win' || w > 0) { wins++; totalWon += w }
+      else losses++
+    }
+    if (data.length < PAGE) break
+  }
+  const decided = wins + losses
+  return {
+    total_games: total,
+    wins,
+    losses,
+    draws,
+    win_rate: decided > 0 ? Math.round((wins / decided) * 100) : 0,
+    total_won: Math.round(totalWon * 100) / 100,
+  }
+}
+
 export async function getGameHistory(userId: string, page = 1, limit = 20) {
   const from = (page - 1) * limit
   const to = from + limit - 1

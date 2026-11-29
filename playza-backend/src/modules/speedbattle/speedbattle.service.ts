@@ -153,7 +153,7 @@ export async function submitResult(roomId: string, userId: string, wpm: number, 
         meta: { post_balance: updatedWallet?.balance || 0 }
       })
     } else if (!winnerId && room.stake > 0) {
-      await refundH2HDraw({ gameSlug: 'speed-battle', roomId, userIds: [room.host_id, room.guest_id], stake: room.stake, refTag: 'SPD' })
+      await refundH2HDraw({ gameSlug: 'speed-battle', roomId, userIds: [room.host_id, room.guest_id], stake: room.stake, refTag: 'SPD', historyName: 'Speed Battle' })
     }
 
     return { finished: true, winner_id: winnerId }

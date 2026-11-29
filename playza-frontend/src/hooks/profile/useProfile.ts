@@ -3,6 +3,7 @@ import {
   getProfileApi,
   updateProfileApi,
   getGameHistoryApi,
+  getGameStatsApi,
   getBankAccountsApi,
   addBankAccountApi,
   setPrimaryBankAccountApi,
@@ -32,6 +33,16 @@ export const useUpdateProfile = () => {
       queryClient.invalidateQueries({ queryKey: ["users", "me"] });
       queryClient.invalidateQueries({ queryKey: ["loyalty", "me"] });
     },
+  });
+};
+
+// Lifetime totals across the player's whole history (the history list itself is paged).
+export const useGameStats = () => {
+  return useQuery({
+    queryKey: ["profile", "stats"],
+    queryFn: getGameStatsApi,
+    staleTime: 30 * 1000,
+    retry: false,
   });
 };
 

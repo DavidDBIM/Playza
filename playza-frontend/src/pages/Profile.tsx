@@ -11,10 +11,10 @@ import SEO from "@/components/SEO";
 
 // Tier thresholds are on PZA points.
 const TIERS = [
-  { label: "Bronze", min: 0, next: 5000, chip: "bg-amber-100 text-amber-800" },
-  { label: "Silver", min: 5000, next: 25000, chip: "bg-slate-200 text-slate-700" },
-  { label: "Gold", min: 25000, next: 100000, chip: "bg-yellow-100 text-yellow-800" },
-  { label: "Platinum", min: 100000, next: null, chip: "bg-cyan-100 text-cyan-800" },
+  { label: "Bronze", min: 0, next: 5000, chip: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200" },
+  { label: "Silver", min: 5000, next: 25000, chip: "bg-slate-200 text-slate-700 dark:bg-slate-400/25 dark:text-slate-100" },
+  { label: "Gold", min: 25000, next: 100000, chip: "bg-yellow-100 text-yellow-800 dark:bg-yellow-500/20 dark:text-yellow-200" },
+  { label: "Platinum", min: 100000, next: null, chip: "bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-200" },
 ] as const;
 
 const Profile = () => {
@@ -93,7 +93,7 @@ const Profile = () => {
 
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
                 {profile?.is_email_verified && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-1 text-[11px] font-bold"><MdVerified className="text-sm" /> Verified</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200 px-2.5 py-1 text-[11px] font-bold"><MdVerified className="text-sm" /> Verified</span>
                 )}
                 <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${tier.chip}`}>{tier.label}</span>
               </div>
@@ -123,20 +123,20 @@ const Profile = () => {
             </section>
 
             <section className="rounded-3xl bg-[#2f5bff] text-white p-5 shadow-lg shadow-[#2f5bff]/20">
-              <p className="text-xs font-bold uppercase tracking-wider text-blue-100">Balance</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-white">Balance</p>
               <p className="mt-1 flex items-center gap-2 text-4xl font-black tracking-tight"><ZASymbol className="text-2xl" />{balance.toLocaleString()}</p>
               <div className="mt-4 grid grid-cols-2 gap-2.5">
                 <button onClick={() => navigate("/wallet/deposit")} className="h-11 rounded-2xl bg-white text-[#2f5bff] text-sm font-black active:scale-[0.98]">Top up</button>
-                <button onClick={() => navigate("/wallet/withdraw")} className="h-11 rounded-2xl bg-white/20 text-white text-sm font-black active:scale-[0.98]">Withdraw</button>
+                <button onClick={() => navigate("/wallet/withdraw")} className="h-11 rounded-2xl bg-black/20 text-white text-sm font-black active:scale-[0.98]">Withdraw</button>
               </div>
             </section>
 
-            <NavLink to="/referral" className={`${card} p-4 flex items-center justify-between bg-amber-50! border-amber-200! active:scale-[0.99]`}>
+            <NavLink to="/referral" className="rounded-3xl p-4 flex items-center justify-between border border-amber-200 bg-amber-50 dark:border-amber-400/30 dark:bg-amber-500/10 active:scale-[0.99]">
               <span>
-                <span className="block font-black text-slate-900">Refer &amp; Earn</span>
-                <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-slate-600">Get <ZASymbol className="text-[11px]" /> 500 per friend</span>
+                <span className="block font-black text-slate-900 dark:text-white">Refer &amp; Earn</span>
+                <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">Get <ZASymbol className="text-[11px]" /> 500 per friend</span>
               </span>
-              <MdChevronRight className="text-2xl text-amber-600" />
+              <MdChevronRight className="text-2xl text-amber-600 dark:text-amber-300" />
             </NavLink>
           </div>
 

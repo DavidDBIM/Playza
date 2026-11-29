@@ -71,6 +71,20 @@ export const updateProfileApi = async (payload: UpdateProfilePayload): Promise<v
   await axiosInstance.patch(`/profile`, payload);
 };
 
+export interface GameStats {
+  total_games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  win_rate: number;
+  total_won: number;
+}
+
+export const getGameStatsApi = async (): Promise<GameStats> => {
+  const { data } = await axiosInstance.get(`/profile/stats`);
+  return data.data;
+};
+
 export const getGameHistoryApi = async (page = 1, limit = 20): Promise<GameHistoryResponse> => {
   const { data } = await axiosInstance.get(`/profile/history`, { params: { page, limit } });
   return data.data;

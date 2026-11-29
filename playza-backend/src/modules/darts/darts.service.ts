@@ -466,7 +466,7 @@ export async function submitThrow(roomId: string, userId: string, dx: number, dy
 
       if (Math.abs(hostProgress - guestProgress) < 0.001) {
         await supabaseAdmin.from('darts_rooms').update({ status: 'finished', winner_id: null }).eq('id', roomId).eq('status', 'active')
-        await refundH2HDraw({ gameSlug: 'darts', roomId, userIds: [room.host_id, effectiveGuest(room)], stake: room.stake, refTag: 'DARTS' })
+        await refundH2HDraw({ gameSlug: 'darts', roomId, userIds: [room.host_id, effectiveGuest(room)], stake: room.stake, refTag: 'DARTS', historyName: 'Darts' })
       } else {
         const winnerId = hostProgress > guestProgress ? room.host_id : effectiveGuest(room)
         await handleDartsGameOver(roomId, winnerId, room.stake)
@@ -530,7 +530,11 @@ async function playBotTurn(roomId: string) {
     await supabaseAdmin.from('darts_rooms').update({ game_state: state }).eq('id', roomId)
     const winnerId = hostProgress === guestProgress ? null : hostProgress > guestProgress ? room.host_id : effectiveGuest(room)
     if (winnerId) await handleDartsGameOver(roomId, winnerId, room.stake)
-    else await supabaseAdmin.from('darts_rooms').update({ status: 'finished', winner_id: null }).eq('id', roomId).eq('status', 'active')
+    else {
+      // Tie against the bot: close the room AND give the stake back (minus the fee) — this path used to refund nothing.
+      await supabaseAdmin.from('darts_rooms').update({ status: 'finished', winner_id: null }).eq('id', roomId).eq('status', 'active')
+      await refundH2HDraw({ gameSlug: 'darts', roomId, userIds: [room.host_id, effectiveGuest(room)], stake: room.stake, refTag: 'DARTS', historyName: 'Darts' })
+    }
     return
   }
 

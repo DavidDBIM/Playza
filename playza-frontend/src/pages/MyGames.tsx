@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { NavLink } from "react-router";
 import { MdSearch, MdChevronLeft, MdChevronRight, MdRefresh, MdHistory, MdClose } from "react-icons/md";
-import { useGameHistory } from "@/hooks/profile/useProfile";
+import { useGameHistory, useGameStats } from "@/hooks/profile/useProfile";
 import { ZASymbol } from "@/components/currency/ZASymbol";
 import { useAuth } from "@/context/auth";
 import HistoryRow from "@/components/profile/HistoryRow";
@@ -19,17 +19,17 @@ const MyGames = () => {
   const [searchQuery, setSearchQuery] = useState("");
 
   const { data: historyData, isLoading, isError, error, refetch, isFetching } = useGameHistory(page, LIMIT);
-  // Totals are worked out from your latest 50 games so they don't change as you page through the list.
-  const { data: recentData } = useGameHistory(1, 50);
+  // Lifetime totals come from the server so they cover every game, not just the page on screen.
+  const { data: stats } = useGameStats();
 
   const history = useMemo(() => historyData?.history ?? [], [historyData]);
   const total = historyData?.total ?? 0;
   const totalPages = historyData?.total_pages ?? Math.ceil(total / LIMIT);
 
-  const recent = useMemo(() => recentData?.history ?? [], [recentData]);
-  const wins = useMemo(() => recent.filter((m) => resultOf(m).win).length, [recent]);
-  const winRate = recent.length ? Math.round((wins / recent.length) * 100) : 0;
-  const totalWon = useMemo(() => recent.reduce((s, m) => s + (m.winnings || 0), 0), [recent]);
+  const wins = stats?.wins ?? 0;
+  const winRate = stats?.win_rate ?? 0;
+  const totalWon = stats?.total_won ?? 0;
+  const played = stats?.total_games ?? total;
 
   const filtered = useMemo(() => history.filter((m) => {
     const okSearch = (m.game_name || "").toLowerCase().includes(searchQuery.toLowerCase());
@@ -72,11 +72,11 @@ const MyGames = () => {
           <>
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-3 rounded-3xl bg-[#2f5bff] p-5 text-white shadow-lg shadow-[#2f5bff]/20">
-                <p className="text-xs font-bold uppercase tracking-wider text-blue-100">Total won</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-white">Total won</p>
                 <p className="mt-1 flex items-center gap-2 text-4xl font-black tracking-tight"><ZASymbol className="text-2xl" />{totalWon.toLocaleString()}</p>
-                <p className="mt-1 text-xs font-medium text-blue-100">From your latest {recent.length || 0} games</p>
+                <p className="mt-1 text-xs font-medium text-white">Across all your games</p>
               </div>
-              {[{ l: "Played", v: total.toLocaleString(), t: "" }, { l: "Wins", v: wins.toLocaleString(), t: "text-emerald-600" }, { l: "Win rate", v: `${winRate}%`, t: "" }].map((s) => (
+              {[{ l: "Played", v: played.toLocaleString(), t: "" }, { l: "Wins", v: wins.toLocaleString(), t: "text-emerald-700 dark:text-emerald-400" }, { l: "Win rate", v: `${winRate}%`, t: "" }].map((s) => (
                 <div key={s.l} className={`${card} p-4 text-center`}>
                   <p className={`text-2xl font-black tracking-tight ${s.t || "text-slate-900 dark:text-white"}`}>{s.v}</p>
                   <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{s.l}</p>
@@ -94,7 +94,7 @@ const MyGames = () => {
             <div className="relative">
               <MdSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-xl text-slate-400" />
               <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search games"
-                className="w-full h-12 pl-11 pr-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/30 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-[#2f5bff]" />
+                className="w-full h-12 pl-11 pr-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/30 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none focus:border-[#2f5bff]" />
             </div>
 
             <div className={`${card} overflow-hidden`}>

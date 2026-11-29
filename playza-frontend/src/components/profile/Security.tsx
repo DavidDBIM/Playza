@@ -1,37 +1,28 @@
 import { useState } from "react";
-import {
-  MdVpnKey,
-  MdLockReset,
-  MdInfo,
-  MdWarning,
-} from "react-icons/md";
-import { PinModal } from "./PinModal";
+import { MdKey, MdChevronRight, MdVisibility, MdVisibilityOff, MdWarning } from "react-icons/md";
 import { Link } from "react-router";
-import { ArrowRight } from "lucide-react";
 import { useAuth } from "@/context/auth";
 import { useSecurity } from "@/hooks/profile/useSecurity";
 import { useDeactivateUser } from "@/hooks/users/useDeactivateUser";
 import { useProfile } from "@/hooks/profile/useProfile";
+import { PinModal } from "./PinModal";
+import { SectionTitle, Switch } from "./ProfileUI";
+import { card, inputCls, btnPrimary, btnGhost } from "./profileStyles";
 
 const Security = () => {
   const { pinStatus, changePassword, updatePreferences, isLoadingPinStatus } = useSecurity();
   const { data: profile } = useProfile();
   const { mutate: deactivateUser, isPending: isDeactivating } = useDeactivateUser();
+  const { user } = useAuth();
+
   const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [pinModal, setPinModal] = useState<"change" | "create" | null>(null);
 
-  const { user } = useAuth();
-
   const handleDeactivate = () => {
-    if (profile) {
-      deactivateUser(profile.id, {
-        onSuccess: () => {
-          // No redirect needed, the global modal will catch user.is_active === false
-        },
-      });
-    }
+    if (profile) deactivateUser(profile.id); // the global modal handles the signed-out state
   };
 
   const handlePasswordUpdate = () => {
@@ -41,272 +32,113 @@ const Security = () => {
     setNewPassword("");
   };
 
-
+  const row = "flex items-center justify-between gap-4 p-4 sm:p-5";
 
   return (
     <>
-      {pinModal && (
-        <PinModal mode={pinModal} onClose={() => setPinModal(null)} />
-      )}
+      {pinModal && <PinModal mode={pinModal} onClose={() => setPinModal(null)} />}
 
-      <div className="space-y-4 md:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 max-w-4xl">
-        {/* Mobile Page Title */}
-        <h2 className="md:hidden text-base md:text-xl font-black text-slate-900 dark:text-white tracking-tight">
-          Security
-        </h2>
-
-
-
-        {/* Financial Security - Withdrawal PIN */}
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 md:gap-3 mb-3">
-            <div className="size-10 rounded-2xl bg-primary/20 flex items-center justify-center text-primary text-base md:text-xl shadow-inner">
-              <MdVpnKey />
-            </div>
-            <h2 className="text-lg md:text-2xl font-black text-slate-900 dark:text-white italic tracking-tight">
-              Financial Security
-            </h2>
-          </div>
-
-          <div className="glass-card p-2 md:p-8 rounded-xl border-slate-200 dark:border-white/5 space-y-8 shadow-xl">
-            <div className="flex flex-col lg:flex-row md:items-center justify-between gap-2 md:gap-6">
-              <div className="space-y-1">
-                <p className="text-slate-900 dark:text-white font-black text-xs md:text-sm italic uppercase tracking-tighter">
-                  Withdrawal PIN
-                </p>
-                <div className="flex items-center gap-2">
-                   <p className="text-slate-500 dark:text-slate-500 text-xs font-bold max-w-sm">
-                    Required for all fund transfers and withdrawals.
+      <div className="space-y-6 max-w-3xl">
+        {/* Withdrawals & privacy */}
+        <section>
+          <SectionTitle title="Withdrawals & privacy" />
+          <div className={`${card} divide-y divide-slate-100 dark:divide-white/10`}>
+            <div className={row}>
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="size-11 shrink-0 rounded-2xl bg-[#2f5bff]/10 text-[#2f5bff] flex items-center justify-center text-xl"><MdKey /></span>
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900 dark:text-white">Withdrawal PIN</p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-slate-500 dark:text-slate-400">
+                    {isLoadingPinStatus ? (
+                      <span className="size-3.5 border-2 border-slate-300 border-t-[#2f5bff] rounded-full animate-spin" />
+                    ) : (
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${pinStatus?.has_pin ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300"}`}>
+                        {pinStatus?.has_pin ? "Active" : "Not set"}
+                      </span>
+                    )}
+                    <span>Needed to withdraw</span>
                   </p>
-                  {isLoadingPinStatus ? (
-                    <div className="size-3 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                  ) : (
-                    <span className={`text-[8px] px-1.5 py-0.5 rounded font-black uppercase tracking-tighter ${pinStatus?.has_pin ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-500'}`}>
-                      {pinStatus?.has_pin ? 'ACTIVE' : 'NOT SET'}
-                    </span>
-                  )}
                 </div>
               </div>
-              <div className="flex gap-2 md:gap-3">
-                {pinStatus?.has_pin ? (
-                  <button
-                    onClick={() => setPinModal("change")}
-                    className="h-11 px-2 md:px-6 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-black text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all uppercase tracking-widest shadow-sm"
-                  >
-                    Change PIN
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => setPinModal("create")}
-                    className="h-11 px-2 md:px-6 bg-primary/10 border border-primary/20 rounded-xl text-xs font-black text-primary hover:bg-primary/20 transition-all uppercase tracking-widest shadow-lg shadow-primary/10"
-                  >
-                    Create New
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="h-px bg-slate-100 dark:bg-white/5"></div>
-
-            <div className="flex items-center justify-between">
-              <div className="space-y-1">
-                <p className="text-slate-900 dark:text-white font-black text-xs md:text-sm italic uppercase tracking-tighter">
-                  Account Visibility
-                </p>
-                <p className="text-slate-500 text-xs font-bold max-w-sm">
-                  Allow other players to see your gaming activity.
-                </p>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="sr-only peer"
-                  checked={user?.show_activity}
-                  onChange={(e) => updatePreferences({ show_activity: e.target.checked })}
-                />
-                <div className="w-14 h-7 bg-slate-200 dark:bg-white/5 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-1 after:left-1 after:bg-white dark:after:bg-slate-700 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary shadow-inner transition-colors"></div>
-              </label>
-            </div>
-          </div>
-        </section>
-
-
-        {/* Account Password */}
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 md:gap-3 mb-3">
-            <div className="size-10 rounded-2xl bg-secondary/20 flex items-center justify-center text-secondary text-base md:text-xl shadow-inner">
-              <MdLockReset />
-            </div>
-            <h2 className="text-lg md:text-2xl font-black text-slate-900 dark:text-white italic tracking-tight">
-              Account Access
-            </h2>
-          </div>
-
-          <div className="bg-white dark:bg-[#0a0f1e]/80 backdrop-blur-3xl rounded-xl p-2 md:p-8 border border-slate-200 dark:border-white/5 shadow-2xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 size-32 bg-secondary/10 blur-[60px] rounded-full -mr-16 -mt-16"></div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-8 mb-8">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">
-                  Current Password
-                </label>
-                <input
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full h-12 px-2 md:px-5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/5 rounded-2xl text-sm font-bold focus:ring-1 focus:ring-primary focus:border-primary transition-all text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-700"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">
-                  New Password
-                </label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full h-12 px-2 md:px-5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/5 rounded-2xl text-sm font-bold focus:ring-1 focus:ring-primary focus:border-primary transition-all text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-700"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end">
-              <button 
-                onClick={handlePasswordUpdate}
-                className="h-12 px-2 md:px-10 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest hover:bg-slate-200 dark:hover:bg-white/10 transition-all shadow-lg"
-              >
-                Update Password
+              <button onClick={() => setPinModal(pinStatus?.has_pin ? "change" : "create")} className={`${pinStatus?.has_pin ? btnGhost : btnPrimary} h-11! px-4! shrink-0`}>
+                {pinStatus?.has_pin ? "Change" : "Create"}
               </button>
             </div>
+
+            <div className={row}>
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900 dark:text-white">Show my activity</p>
+                <p className="mt-0.5 text-sm font-medium text-slate-500 dark:text-slate-400">Let other players see your games</p>
+              </div>
+              <Switch label="Show my activity" checked={!!user?.show_activity} onChange={(v) => updatePreferences({ show_activity: v })} />
+            </div>
           </div>
         </section>
 
-
-        {/* Legal Documents */}
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 md:gap-3 mb-3">
-            <div className="size-10 rounded-2xl bg-muted/20 flex items-center justify-center text-muted-foreground text-base md:text-xl shadow-inner border border-white/5">
-              <MdInfo />
-            </div>
-            <h2 className="text-lg md:text-2xl font-black text-slate-900 dark:text-white italic tracking-tight uppercase">
-              Legal Documents
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-4">
-            <Link
-              to="/terms"
-              className="glass-card p-2 md:p-6 rounded-xl border-slate-200 dark:border-white/5 flex items-center justify-between group hover:border-primary/30 transition-all"
-            >
-              <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest italic group-hover:text-primary transition-colors">
-                Terms & Conditions
-              </span>
-              <ArrowRight
-                className="text-slate-400 group-hover:text-primary group-hover:translate-x-1 transition-all"
-                size={16}
-              />
-            </Link>
-            <Link
-              to="/privacy"
-              className="glass-card p-2 md:p-6 rounded-xl border-slate-200 dark:border-white/5 flex items-center justify-between group hover:border-accent/30 transition-all"
-            >
-              <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest italic group-hover:text-accent transition-colors">
-                Privacy Policy
-              </span>
-              <ArrowRight
-                className="text-slate-400 group-hover:text-accent group-hover:translate-x-1 transition-all"
-                size={16}
-              />
-            </Link>
+        {/* Password */}
+        <section>
+          <SectionTitle title="Password" />
+          <div className={`${card} p-4 sm:p-5 space-y-4`}>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">Current password</span>
+              <input type={showPw ? "text" : "password"} autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Current password" className={inputCls} />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">New password</span>
+              <div className="relative">
+                <input type={showPw ? "text" : "password"} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="New password" className={`${inputCls} pr-12`} />
+                <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide passwords" : "Show passwords"}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 size-9 rounded-xl text-slate-500 dark:text-slate-300 flex items-center justify-center">
+                  {showPw ? <MdVisibilityOff className="text-xl" /> : <MdVisibility className="text-xl" />}
+                </button>
+              </div>
+            </label>
+            <button onClick={handlePasswordUpdate} disabled={!currentPassword || !newPassword} className={`${btnPrimary} w-full sm:w-auto`}>Update password</button>
           </div>
         </section>
 
-        {/* Footer Note */}
-        <div className="p-2 md:p-6 rounded-xl border border-slate-200 dark:border-white/5 bg-slate-50/50 dark:bg-transparent flex items-center gap-2 md:gap-4 opacity-80">
-          <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-            <MdInfo className="text-base md:text-xl text-primary" />
+        {/* Legal */}
+        <section>
+          <SectionTitle title="Legal" />
+          <div className={`${card} divide-y divide-slate-100 dark:divide-white/10`}>
+            {[["/terms", "Terms & Conditions"], ["/privacy", "Privacy Policy"]].map(([to, label]) => (
+              <Link key={to} to={to} className={`${row} font-bold text-slate-900 dark:text-white active:bg-slate-50 dark:active:bg-white/5`}>
+                {label}<MdChevronRight className="text-2xl text-slate-400" />
+              </Link>
+            ))}
           </div>
-          <p className="text-[10px] font-bold text-slate-600 dark:text-slate-500 leading-relaxed uppercase tracking-wider">
-            If you notice any suspicious activity, please contact support
-            immediately or use the 'Terminate All' function above.
-          </p>
-        </div>
+        </section>
 
-        {/* ── Danger Zone ── */}
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 md:gap-3 mb-3">
-            <div className="size-10 rounded-2xl bg-red-500/10 flex items-center justify-center text-red-500 text-base md:text-xl shadow-inner">
-              <MdWarning />
-            </div>
-            <div>
-              <h2 className="text-lg md:text-2xl font-black text-red-500 italic tracking-tight">
-                Danger Zone
-              </h2>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
-                Irreversible actions
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border-2 border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/10 overflow-hidden">
-            {/* Warning banner */}
-            <div className="bg-red-500/10 dark:bg-red-900/20 px-4 py-3 border-b border-red-200 dark:border-red-900/40 flex items-start gap-2">
-              <MdWarning className="text-red-500 text-base shrink-0 mt-0.5" />
-              <p className="text-[10px] text-red-700 dark:text-red-400 font-bold leading-relaxed">
-                Deactivating your account will immediately suspend access, freeze your wallet, and remove you from all active games and tournaments. This action <span className="font-black underline">cannot be undone</span> without contacting support.
-              </p>
-            </div>
-
-            <div className="px-4 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Danger zone */}
+        <section>
+          <SectionTitle title="Danger zone" />
+          <div className="rounded-3xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+              <MdWarning className="mt-0.5 shrink-0 text-xl text-red-500" />
               <div>
-                <p className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                  Deactivate Gaming Account
-                </p>
-                <p className="text-[10px] text-slate-500 font-bold mt-0.5">
-                  Your data will be retained for 90 days before permanent deletion.
+                <p className="font-black text-slate-900 dark:text-white">Deactivate account</p>
+                <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
+                  You'll be signed out, your wallet is frozen and you're removed from active games. Your data is kept for 90 days, then deleted.
                 </p>
               </div>
-
-              {!showDeactivateConfirm ? (
-                <button
-                  onClick={() => setShowDeactivateConfirm(true)}
-                  className="shrink-0 h-11 px-6 rounded-xl border-2 border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-black uppercase tracking-widest hover:bg-red-500 hover:text-white hover:border-red-500 transition-all"
-                >
-                  Deactivate Account
-                </button>
-              ) : (
-                <div className="flex flex-col gap-2 shrink-0 w-full sm:w-auto">
-                  <p className="text-[10px] text-red-600 dark:text-red-400 font-black uppercase tracking-widest text-center">
-                    Are you sure? This cannot be undone.
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setShowDeactivateConfirm(false)}
-                      className="flex-1 h-10 px-4 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest hover:bg-slate-200 dark:hover:bg-white/10 transition-all"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleDeactivate}
-                      disabled={isDeactivating}
-                      className="flex-1 h-10 px-4 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-black uppercase tracking-widest transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-md shadow-red-500/30 active:scale-95"
-                    >
-                      {isDeactivating ? (
-                        <>
-                          <div className="size-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          Deactivating…
-                        </>
-                      ) : (
-                        "Yes, Deactivate"
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
+            {!showDeactivateConfirm ? (
+              <button onClick={() => setShowDeactivateConfirm(true)} className="mt-4 h-12 w-full sm:w-auto px-6 rounded-2xl border border-red-300 dark:border-red-400/50 bg-white dark:bg-transparent text-sm font-black text-red-600 dark:text-red-300 active:scale-[0.98]">
+                Deactivate account
+              </button>
+            ) : (
+              <div className="mt-4 space-y-3">
+                <p className="text-sm font-bold text-red-700 dark:text-red-300">Are you sure? This can't be undone.</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <button onClick={() => setShowDeactivateConfirm(false)} className={btnGhost}>Keep account</button>
+                  <button onClick={handleDeactivate} disabled={isDeactivating} className="h-12 rounded-2xl bg-red-600 text-white text-sm font-black active:scale-[0.98] disabled:opacity-50">
+                    {isDeactivating ? "Deactivating…" : "Yes, deactivate"}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </section>
-
       </div>
     </>
   );
