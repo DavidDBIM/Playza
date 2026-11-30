@@ -126,8 +126,8 @@ const Profile = () => {
               <p className="text-xs font-bold uppercase tracking-wider text-white">Balance</p>
               <p className="mt-1 flex items-center gap-2 text-4xl font-black tracking-tight"><ZASymbol className="text-2xl" />{balance.toLocaleString()}</p>
               <div className="mt-4 grid grid-cols-2 gap-2.5">
-                <button onClick={() => navigate("/wallet/deposit")} className="h-11 rounded-2xl bg-white text-[#2f5bff] text-sm font-black active:scale-[0.98]">Top up</button>
-                <button onClick={() => navigate("/wallet/withdraw")} className="h-11 rounded-2xl bg-black/20 text-white text-sm font-black active:scale-[0.98]">Withdraw</button>
+                <button onClick={() => navigate("?modal=deposit")} className="h-11 rounded-2xl bg-white text-[#2f5bff] text-sm font-black active:scale-[0.98]">Top up</button>
+                <button onClick={() => navigate("?modal=withdraw")} className="h-11 rounded-2xl bg-black/20 text-white text-sm font-black active:scale-[0.98]">Withdraw</button>
               </div>
             </section>
 

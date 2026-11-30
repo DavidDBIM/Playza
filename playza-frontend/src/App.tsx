@@ -103,6 +103,15 @@ const AppContent = () => {
   const searchParams = new URLSearchParams(location.search);
   const activeModal = searchParams.get("modal");
   const [showVerificationModal, setShowVerificationModal] = useState(false);
+  // Right after the name is saved the account refreshes in the background; remember it so the
+  // withdraw pop-up opens straight away instead of asking again.
+  // Tied to the user id so it can't carry over to someone else who signs in on this device.
+  const [savedForUserId, setSavedForUserId] = useState<string | null>(null);
+  const canWithdraw = isProfileComplete || (!!user && savedForUserId === user.id);
+  // ?modal=withdraw can be reached from several buttons (header menu, wallet, profile). If the profile
+  // is incomplete, ask for the name here — this used to silently show nothing.
+  const needsProfile = !!user && activeModal === "withdraw" && !canWithdraw;
+  const verificationOpen = showVerificationModal || needsProfile;
 
   const isGameSessionPage = pathname.includes("/session");
   const isTournamentMatchPage = /^\/chess-tournament\/[^/]+\/match\/[^/]+/.test(pathname);
@@ -120,7 +129,7 @@ const AppContent = () => {
 
   // Wrap navigate calls in startTransition so the browser stays responsive
   const handleWithdrawClick = () => {
-    if (!isProfileComplete) {
+    if (!canWithdraw) {
       setShowVerificationModal(true);
     } else {
       startTransition(() => { navigate("?modal=withdraw"); });
@@ -128,6 +137,7 @@ const AppContent = () => {
   };
 
   const handleVerificationSuccess = () => {
+    setSavedForUserId(user?.id ?? null);
     setShowVerificationModal(false);
     startTransition(() => { navigate("?modal=withdraw"); });
   };
@@ -167,13 +177,13 @@ const AppContent = () => {
       {activeModal === "deposit" && (
         <DepositModal onClose={() => navigate(location.pathname)} />
       )}
-      {activeModal === "withdraw" && isProfileComplete && (
+      {activeModal === "withdraw" && canWithdraw && (
         <WithdrawModal onClose={() => navigate(location.pathname)} />
       )}
 
-      {showVerificationModal && (
+      {verificationOpen && (
         <CompleteProfileModal
-          onClose={() => setShowVerificationModal(false)}
+          onClose={() => { setShowVerificationModal(false); if (needsProfile) navigate(location.pathname); }}
           onSuccess={handleVerificationSuccess}
         />
       )}
@@ -278,7 +288,7 @@ const AppContent = () => {
       </div>
 
       {pathname === "/" && <Footer showAbout={true} />}
-      {!isRegistrationPage && !isGamePlayPage && !activeModal && !showVerificationModal && !isSpinActive && !isDocPage && <NavFooter />}
+      {!isRegistrationPage && !isGamePlayPage && !activeModal && !verificationOpen && !isSpinActive && !isDocPage && <NavFooter />}
     </div>
   );
 };
