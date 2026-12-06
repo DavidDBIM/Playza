@@ -1,163 +1,60 @@
 import { useState, useMemo } from "react";
-import { Loader2, Users, Trophy, Award, Medal, UserPlus } from "lucide-react";
-import Search from "@/components/Search";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
+import { Link } from "react-router";
+import { MdGroupAdd, MdSearchOff, MdChevronRight } from "react-icons/md";
 import { useAuth } from "@/context/auth";
 import { useReferralLeaderboard } from "@/hooks/useLeaderboard";
+import { Podium, RankList, BoardSearch, EmptyState, BoardLoading, type BoardEntry } from "./leaderboardUI";
 
-const podiumConfig = [
-  { bg: "from-emerald-500/20 to-emerald-500/5", border: "border-emerald-500/30", icon: <Trophy className="text-emerald-500 w-3 h-3" /> },
-  { bg: "from-slate-400/20 to-slate-400/5", border: "border-slate-400/30", icon: <Award className="text-slate-400 w-3 h-3" /> },
-  { bg: "from-amber-700/20 to-amber-700/5", border: "border-amber-700/30", icon: <Medal className="text-amber-700 w-3 h-3" /> },
-];
-
-const HighlightMatch = ({ text, query }: { text: string; query: string }) => {
-  if (!query.trim()) return <span>{text}</span>;
-  const parts = text.split(new RegExp(`(${query})`, "gi"));
-  return (
-    <span>
-      {parts.map((part, i) =>
-        part.toLowerCase() === query.toLowerCase() ? (
-          <mark key={i} className="bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-black rounded-sm px-0.5">{part}</mark>
-        ) : part
-      )}
-    </span>
-  );
-};
+const Referrals = ({ v }: { v: number }) => (
+  <span>{v.toLocaleString()} <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">{v === 1 ? "friend" : "friends"}</span></span>
+);
 
 const ReferralLeaderboard = () => {
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
-  const { data: referralData, isLoading } = useReferralLeaderboard("all", 100);
+  const { data, isLoading } = useReferralLeaderboard("all", 100);
 
-  const filteredItems = useMemo(() => {
-    if (!referralData) return [];
-    if (!searchQuery) return referralData;
-    return referralData.filter(u => u.username.toLowerCase().includes(searchQuery.toLowerCase()));
-  }, [referralData, searchQuery]);
+  const all: BoardEntry[] = useMemo(() => (data ?? []).map((u) => ({
+    key: u.user_id, rank: u.rank, name: u.username, avatar: u.avatar_url,
+    value: <Referrals v={u.total_referrals} />, isMe: u.user_id === user?.id,
+  })), [data, user?.id]);
 
-  const topThree = useMemo(() => referralData?.slice(0, 3) ?? [], [referralData]);
-  const restOfPlayers = useMemo(() => searchQuery ? filteredItems : filteredItems.slice(3), [filteredItems, searchQuery]);
+  // plain text match (no regular expression, so typing symbols like "(" can't break the page)
+  const q = searchQuery.trim().toLowerCase();
+  const entries = q ? all.filter((e) => e.name.toLowerCase().includes(q)) : all;
+  const showPodium = !q && all.length >= 3;
+  const podium = showPodium ? all.slice(0, 3) : [];
+  const rest = showPodium ? all.slice(3) : entries;
+  const me = all.find((e) => e.isMe);
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden relative">
-      {/* Header */}
-      <div className="mb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 mb-0.5">
-            <Users className="w-3.5 h-3.5 text-emerald-500" />
-            <h2 className="text-[10px] md:text-xs font-black uppercase tracking-[0.3em] text-emerald-500">Global Recruitment Hub</h2>
-          </div>
-          <p className="text-[11px] text-slate-500 font-bold">Invite friends to climb the ranks and earn passive rewards.</p>
-        </div>
-        <div className="w-full md:w-64">
-          <Search placeholder="Search referrers..." value={searchQuery} onChange={setSearchQuery} />
-        </div>
-      </div>
+    <div className="space-y-4">
+      <p className="px-1 text-sm font-semibold text-slate-600 dark:text-slate-300">The players who have brought the most friends to Playza.</p>
+      <BoardSearch value={searchQuery} onChange={setSearchQuery} placeholder="Search referrers" />
 
-      {/* Top 3 */}
-      {!searchQuery && topThree.length > 0 && !isLoading && (
-        <div className="grid grid-cols-3 gap-2 mb-3">
-          {topThree.map((player, idx) => {
-            const cfg = podiumConfig[idx];
-            return (
-              <div key={player.user_id} className={`relative overflow-hidden bg-linear-to-br ${cfg.bg} border ${cfg.border} rounded-xl p-2 flex flex-col gap-1`}>
-                <div className="flex items-center gap-1.5">
-                  <div className="relative shrink-0">
-                    <div className="w-7 h-7 rounded-lg overflow-hidden border border-white/10">
-                      <img src={player.avatar_url || "/default-avatar.png"} alt={player.username} className="w-full h-full object-cover" />
-                    </div>
-                    <div className="absolute -top-1 -right-1 w-4 h-4 rounded-sm bg-white dark:bg-slate-900 border flex items-center justify-center shadow-sm">
-                      {cfg.icon}
-                    </div>
-                  </div>
-                  <p className="text-[9px] font-black text-slate-500">#{player.rank}</p>
-                </div>
-                <p className="font-black text-[10px] md:text-[11px] text-slate-900 dark:text-white uppercase italic leading-tight break-all">
-                  {player.username}
-                </p>
-                <div className="flex items-center gap-1 flex-wrap">
-                  <UserPlus className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
-                  <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400">{player.total_referrals.toLocaleString()}</span>
-                  <span className="text-[8px] text-slate-400 font-bold uppercase">recruits</span>
-                </div>
-              </div>
-            );
-          })}
+      {me && (
+        <div className="flex items-center justify-between rounded-2xl bg-[#2f5bff] px-4 py-3 text-white shadow-lg shadow-[#2f5bff]/20">
+          <span className="text-sm font-bold">Your rank</span>
+          <span className="text-lg font-black">#{me.rank}</span>
         </div>
       )}
 
-      {/* Table */}
-      <div className="overflow-auto custom-scrollbar flex-1 glass-card rounded-2xl border border-slate-200 dark:border-white/5 bg-white/50 dark:bg-slate-950/50">
-        <Table className={`w-full ${!user ? "opacity-30 grayscale select-none pointer-events-none" : ""}`}>
-          <TableHeader className="bg-slate-100/50 dark:bg-white/5 border-b border-slate-200 dark:border-white/5 sticky top-0 z-20 backdrop-blur-md">
-            <TableRow className="hover:bg-transparent border-none">
-              <TableHead className="px-3 py-2 w-10 font-black uppercase text-[9px] tracking-widest text-slate-500 text-center">#</TableHead>
-              <TableHead className="px-3 py-2 font-black uppercase text-[9px] tracking-widest text-slate-500">Operative</TableHead>
-              <TableHead className="px-3 py-2 text-right font-black uppercase text-[9px] tracking-widest text-slate-500">Recruits</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody className="divide-y divide-slate-100 dark:divide-white/5">
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={3} className="p-16 text-center">
-                  <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="animate-spin text-emerald-500" size={24} />
-                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-500 animate-pulse">Syncing Hub...</p>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : restOfPlayers.length > 0 ? (
-              restOfPlayers.map((entry) => {
-                const isMe = entry.username === user?.username;
-                return (
-                  <TableRow key={entry.user_id} className={`border-none transition-all ${isMe ? "bg-emerald-500/10 border-l-2 border-l-emerald-500" : ""}`}>
-                    <TableCell className="px-3 py-2 text-center">
-                      <div className={`inline-flex items-center justify-center w-6 h-6 rounded-md font-black text-[11px] ${isMe ? "bg-emerald-500 text-white" : "bg-slate-100 dark:bg-white/5 text-slate-500"}`}>
-                        {entry.rank}
-                      </div>
-                    </TableCell>
-                    <TableCell className="px-3 py-2 max-w-0 w-full">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-7 h-7 rounded-lg overflow-hidden border shrink-0 border-slate-200 dark:border-white/10">
-                          <img src={entry.avatar_url || "/default-avatar.png"} alt={entry.username} className="w-full h-full object-cover" />
-                        </div>
-                        <p className={`font-black text-[11px] md:text-xs uppercase italic truncate flex-1 min-w-0 ${isMe ? "text-emerald-500" : "text-slate-900 dark:text-slate-100"}`}>
-                          <HighlightMatch text={entry.username} query={searchQuery} />
-                          {isMe && <span className="ml-1 opacity-40 text-[9px] normal-case not-italic font-bold"> (you)</span>}
-                        </p>
-                      </div>
-                    </TableCell>
-                    <TableCell className="px-3 py-2 text-right whitespace-nowrap">
-                      <div className="flex flex-col items-end">
-                        <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                          <UserPlus className="w-2.5 h-2.5 shrink-0" />
-                          <span className="font-black text-xs md:text-sm tabular-nums">{entry.total_referrals.toLocaleString()}</span>
-                        </div>
-                        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider">net recruits</span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            ) : (
-              <TableRow>
-                <TableCell colSpan={3} className="p-12 text-center">
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-white/5 flex items-center justify-center">
-                      <Users className="w-5 h-5 text-slate-300 dark:text-slate-700" />
-                    </div>
-                    <p className="text-[11px] font-black uppercase tracking-widest text-slate-500">No results for "{searchQuery}"</p>
-                    <button onClick={() => setSearchQuery("")} className="text-[10px] font-black text-emerald-500 uppercase border-b border-emerald-500/30 hover:border-emerald-500 transition-all">Clear Filter</button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      {isLoading ? <BoardLoading /> : entries.length === 0 ? (
+        <EmptyState icon={q ? <MdSearchOff /> : <MdGroupAdd />} title={q ? "No referrers found" : "No referrers yet"} hint={q ? `Nobody matches "${searchQuery}".` : "Be the first. Invite friends and climb the board."} />
+      ) : (
+        <>
+          {showPodium && <Podium entries={podium} />}
+          <RankList entries={rest} />
+        </>
+      )}
+
+      <Link to="/referral" className="flex items-center justify-between rounded-3xl border border-amber-200 bg-amber-50 p-4 active:scale-[0.99] dark:border-amber-400/30 dark:bg-amber-500/10">
+        <span>
+          <span className="block font-black text-slate-900 dark:text-white">Want to climb?</span>
+          <span className="mt-0.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Invite friends and earn ZA for each one.</span>
+        </span>
+        <MdChevronRight className="text-2xl text-amber-600 dark:text-amber-300" />
+      </Link>
     </div>
   );
 };

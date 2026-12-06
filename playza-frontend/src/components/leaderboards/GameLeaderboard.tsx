@@ -1,26 +1,12 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { ZASymbol } from "@/components/currency/ZASymbol";
 import { useMemo, useState, useEffect } from "react";
-
-import { MdKeyboardArrowDown } from "react-icons/md";
-import { useAuth, type UserProfile } from "@/context/auth";
-import Search from "@/components/Search";
-import {
-  useGames,
-  useGameSessions,
-  useSessionLeaderboard,
-} from "@/hooks/gamesession/useGameSession";
-import { Loader2 } from "lucide-react";
 import { format } from "date-fns";
+import { MdKeyboardArrowDown, MdEmojiEvents, MdSportsEsports, MdSearchOff } from "react-icons/md";
+import { ZASymbol } from "@/components/currency/ZASymbol";
+import { useAuth } from "@/context/auth";
+import { useGames, useGameSessions, useSessionLeaderboard } from "@/hooks/gamesession/useGameSession";
 import type { Game } from "@/types/types";
 import { calculateDistributionCurve } from "@/utils/payoutDistribution";
+import { Podium, RankList, BoardSearch, EmptyState, BoardLoading, type BoardEntry } from "./leaderboardUI";
 
 interface Session {
   id: string;
@@ -32,247 +18,103 @@ interface Session {
   entry_fee: number;
 }
 
-interface LeaderboardEntry {
+interface LeaderboardRow {
   id: string;
   user_id: string;
   best_score: number;
   attempts: number;
-  users: {
-    username: string;
-    avatar_url: string;
-  };
+  users: { username: string; avatar_url: string };
 }
 
-function GameSessionsList({
-  gameId,
-  selectedSessionId,
-  onSelectSession,
-}: {
+const STATUS_CLS: Record<string, string> = {
+  active: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+  upcoming: "bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300",
+};
+const statusCls = (s: string) => STATUS_CLS[s] ?? "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300";
+
+/* Picks the live session automatically, and lets people switch sessions. */
+function SessionPicker({ gameId, selectedSessionId, onSelect }: {
   gameId: string;
   selectedSessionId: string | null;
-  onSelectSession: (
-    id: string,
-    pool: number,
-    fee: number,
-    title?: string,
-  ) => void;
+  onSelect: (id: string, pool: number, fee: number, title?: string) => void;
 }) {
   const { data, isLoading } = useGameSessions(gameId);
-  const sessions = data?.sessions || [];
+  const sessions: Session[] = useMemo(() => data?.sessions || [], [data]);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (sessions.length > 0 && !selectedSessionId) {
-      const activeSession =
-        sessions.find((s: Session) => {
-          const now = new Date().getTime();
-          const start = new Date(s.start_time).getTime();
-          const end = new Date(s.end_time).getTime();
-          return now >= start && now <= end;
-        }) || sessions[0];
-
-      onSelectSession(
-        activeSession.id,
-        activeSession.pool_amount,
-        activeSession.entry_fee,
-        activeSession.title,
-      );
+      const now = Date.now();
+      const live = sessions.find((s) => now >= new Date(s.start_time).getTime() && now <= new Date(s.end_time).getTime()) || sessions[0];
+      onSelect(live.id, live.pool_amount, live.entry_fee, live.title);
     }
-  }, [sessions, selectedSessionId, onSelectSession]);
+  }, [sessions, selectedSessionId, onSelect]);
 
-  if (isLoading)
-    return (
-      <div className="flex justify-center py-4">
-        <Loader2 className="animate-spin text-primary" />
-      </div>
-    );
+  if (isLoading) return <BoardLoading />;
+  if (sessions.length === 0) return <EmptyState icon={<MdEmojiEvents />} title="No tournaments yet" hint="Check back when this game has a tournament running." />;
 
+  const current = sessions.find((s) => s.id === selectedSessionId);
   return (
-    <div className="flex flex-col gap-2 bg-slate-900/50 backdrop-blur-xl border border-white/10 rounded-xl p-2 max-h-60 overflow-y-auto custom-scrollbar shadow-xl">
-      {sessions.map((session: Session) => (
-        <button
-          key={session.id}
-          onClick={() =>
-            onSelectSession(
-              session.id,
-              session.pool_amount,
-              session.entry_fee,
-              session.title,
-            )
-          }
-          className={`flex flex-col text-left px-4 py-3 rounded-lg transition-colors ${
-            selectedSessionId === session.id
-              ? "bg-primary/20 border border-primary/50"
-              : "bg-white/5 border border-transparent hover:bg-white/10"
-          }`}
-        >
-          <div className="flex justify-between items-center w-full">
-            <span className="font-black uppercase text-sm text-white">
-              {session.title || "Standard Tournament"}
-            </span>
-            <span
-              className={`text-[10px] px-2 py-1 rounded font-bold uppercase tracking-widest ${
-                session.status === "active"
-                  ? "bg-green-500/20 text-green-400"
-                  : session.status === "upcoming"
-                    ? "bg-blue-500/20 text-blue-400"
-                    : "bg-white/10 text-slate-400"
-              }`}
-            >
-              {session.status}
-            </span>
-          </div>
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
-            {format(new Date(session.start_time), "MMM dd, yyyy")}
-          </span>
-        </button>
-      ))}
+    <div className="space-y-2">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left active:scale-[0.99] dark:border-white/15 dark:bg-slate-900">
+        <span className="min-w-0">
+          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Tournament</span>
+          <span className="block truncate font-black text-slate-900 dark:text-white">{current?.title || "Standard Tournament"}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {current && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${statusCls(current.status)}`}>{current.status}</span>}
+          <MdKeyboardArrowDown className={`text-2xl text-slate-500 transition-transform dark:text-slate-300 ${open ? "rotate-180" : ""}`} />
+        </span>
+      </button>
+      {open && (
+        <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-2xl border border-slate-200 bg-white dark:divide-white/10 dark:border-white/15 dark:bg-slate-900">
+          {sessions.map((s) => (
+            <button key={s.id} onClick={() => { onSelect(s.id, s.pool_amount, s.entry_fee, s.title); setOpen(false); }}
+              className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${s.id === selectedSessionId ? "bg-[#2f5bff]/6 dark:bg-[#2f5bff]/15" : ""}`}>
+              <span className="min-w-0">
+                <span className="block truncate font-bold text-slate-900 dark:text-white">{s.title || "Standard Tournament"}</span>
+                <span className="block text-xs font-medium text-slate-600 dark:text-slate-300">{format(new Date(s.start_time), "MMM dd, yyyy")}</span>
+              </span>
+              <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${statusCls(s.status)}`}>{s.status}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-function SessionLeaderboardTable({
-  sessionId,
-  user,
-  prizePool = 0,
-  entryFee = 100,
-  platformFeePercent = 10,
-}: {
-  sessionId: string;
-  user: UserProfile | null;
-  prizePool?: number;
-  entryFee?: number;
-  platformFeePercent?: number;
+function SessionBoard({ sessionId, myId, prizePool, entryFee, platformFeePercent }: {
+  sessionId: string; myId?: string; prizePool: number; entryFee: number; platformFeePercent: number;
 }) {
   const { data, isLoading } = useSessionLeaderboard(sessionId);
-  const leaderboardData = data?.leaderboard || [];
+  const rows: LeaderboardRow[] = useMemo(() => data?.leaderboard || [], [data]);
 
   const netPool = prizePool * (1 - platformFeePercent / 100);
-  const estimatedPlayers =
-    entryFee > 0 ? Math.max(1, Math.floor(prizePool / entryFee)) : 1;
-  const distributionCurve = calculateDistributionCurve(estimatedPlayers);
+  const estimatedPlayers = entryFee > 0 ? Math.max(1, Math.floor(prizePool / entryFee)) : 1;
+  const curve = useMemo(() => calculateDistributionCurve(estimatedPlayers), [estimatedPlayers]);
 
-  if (isLoading)
-    return (
-      <div className="flex justify-center py-10">
-        <Loader2 className="animate-spin text-primary" />
-      </div>
-    );
+  const entries: BoardEntry[] = useMemo(() => rows.map((p, i) => {
+    const rank = i + 1;
+    const prize = curve && rank <= curve.length && netPool > 0 ? curve[rank - 1] * netPool : 0;
+    return {
+      key: p.id, rank, name: p.users?.username || "Player", avatar: p.users?.avatar_url, isMe: p.user_id === myId,
+      value: <span>{p.best_score.toLocaleString()} <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">pts</span></span>,
+      sub: prize > 0
+        ? <span className="inline-flex items-center gap-1"><ZASymbol className="text-[10px]" />{prize.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+        : <span className="text-slate-600 dark:text-slate-300">{p.attempts} {p.attempts === 1 ? "attempt" : "attempts"}</span>,
+    };
+  }), [rows, netPool, myId, curve]);
 
+  if (isLoading) return <BoardLoading />;
+  if (entries.length === 0) return <EmptyState icon={<MdEmojiEvents />} title="No scores yet" hint="Nobody has set a score in this tournament. Be the first." />;
+
+  const showPodium = entries.length >= 3;
   return (
-    <div className="overflow-hidden rounded-xl border border-white/5 shadow-2xl">
-      <Table
-        className={
-          !user ? "opacity-50 grayscale select-none pointer-events-none" : ""
-        }
-      >
-        <TableHeader>
-          <TableRow className="bg-white/5 border-b-white/10 hover:bg-white/5">
-            <TableHead className="w-16 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">
-              Rank
-            </TableHead>
-            <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-              Player
-            </TableHead>
-            <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-              Score
-            </TableHead>
-            <TableHead className="text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
-              Reward
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {leaderboardData.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={4} className="h-48 text-center">
-                <div className="flex flex-col items-center gap-3 py-10 opacity-40">
-                  <div className="size-12 rounded-full bg-white/5 flex items-center justify-center border border-white/10">
-                    <span className="text-xl">🏆</span>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-white">
-                      Untapped Glory
-                    </p>
-                    <p className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">
-                      No participants have claimed their rank in this session
-                      yet.
-                    </p>
-                  </div>
-                </div>
-              </TableCell>
-            </TableRow>
-          ) : (
-            leaderboardData.map((player: LeaderboardEntry, index: number) => {
-              const rank = index + 1;
-
-              const isMe = player.user_id === user?.id;
-              return (
-                <TableRow
-                  key={player.id}
-                  className={`${isMe ? "bg-primary/10" : ""} border-b-white/5 hover:bg-white/5`}
-                >
-                  <TableCell className="text-center">
-                    <div
-                      className={`size-8 mx-auto flex items-center justify-center rounded-lg font-black text-xs ${
-                        rank === 1
-                          ? "bg-yellow-400 text-black"
-                          : rank === 2
-                            ? "bg-slate-300 text-black"
-                            : rank === 3
-                              ? "bg-orange-400 text-black"
-                              : "bg-white/5 text-slate-400"
-                      }`}
-                    >
-                      {rank}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full overflow-hidden border border-white/10 bg-slate-800">
-                        <img
-                          src={
-                            player.users?.avatar_url || "/default-avatar.png"
-                          }
-                          alt=""
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <span
-                        className={`font-bold text-xs ${isMe ? "text-primary" : "text-slate-200"}`}
-                      >
-                        {player.users?.username} {isMe && "(You)"}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-black text-xs text-white">
-                    {player.best_score.toLocaleString()}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {distributionCurve &&
-                    rank <= distributionCurve.length &&
-                    netPool > 0 ? (
-                      <div className="flex items-center justify-end gap-1 text-primary">
-                        <ZASymbol className="text-[10px] scale-75" />
-                        <span className="font-black text-xs">
-                          {(
-                            distributionCurve[rank - 1] * netPool
-                          ).toLocaleString(undefined, {
-                            maximumFractionDigits: 2,
-                          })}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-[9px] font-black uppercase text-slate-500 tracking-widest">
-                        {player.attempts} Attempts
-                      </span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })
-          )}
-        </TableBody>
-      </Table>
+    <div className="space-y-4">
+      {showPodium && <Podium entries={entries.slice(0, 3)} />}
+      <RankList entries={showPodium ? entries.slice(3) : entries} />
     </div>
   );
 }
@@ -281,164 +123,67 @@ function GameLeaderboard() {
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
-  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
-    null,
-  );
-  const [isSessionDropdownOpen, setIsSessionDropdownOpen] = useState(false);
-  const [selectedSessionTitle, setSelectedSessionTitle] = useState<
-    string | null
-  >(null);
-  const [selectedSessionPool, setSelectedSessionPool] = useState<number>(0);
-  const [selectedSessionEntryFee, setSelectedSessionEntryFee] =
-    useState<number>(100);
+  const [session, setSession] = useState<{ id: string | null; pool: number; fee: number }>({ id: null, pool: 0, fee: 100 });
 
   const { data: gamesData, isLoading: gamesLoading } = useGames();
-  const allGames = gamesData?.games || [];
+  const allGames: Game[] = useMemo(() => gamesData?.games || [], [gamesData]);
 
   const filteredGames = useMemo(() => {
-    let games = allGames.filter((g: Game) => g.mode?.toLowerCase() === "arena");
-    if (!searchQuery) return games;
-    return games.filter((g: Game) =>
-      g.title.toLowerCase().includes(searchQuery.toLowerCase()),
-    );
+    const arena = allGames.filter((g) => g.mode?.toLowerCase() === "arena");
+    const q = searchQuery.trim().toLowerCase();
+    return q ? arena.filter((g) => g.title.toLowerCase().includes(q)) : arena;
   }, [allGames, searchQuery]);
 
-  const activeGameId = useMemo(() => {
-    if (filteredGames.length === 0) return null;
-    // Only use selectedGameId if explicitly chosen by user
-    // Don't auto-select first game — avoids triggering sessions + leaderboard
-    // API calls on every leaderboard page visit
-    if (
-      selectedGameId &&
-      filteredGames.some((g: Game) => g.id === selectedGameId)
-    ) {
-      return selectedGameId;
-    }
-    return null; // user must click a game to load its data
-  }, [filteredGames, selectedGameId]);
+  // The user has to pick a game, so a visit to this page doesn't fire session + leaderboard requests.
+  const activeGame = filteredGames.find((g) => g.id === selectedGameId) ?? null;
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden">
-      <div className="mb-4 space-y-3">
-        <div className="max-w-md">
-          <Search
-            placeholder="Search by game name..."
-            value={searchQuery}
-            onChange={setSearchQuery}
-          />
-        </div>
-      </div>
+    <div className="space-y-4">
+      <p className="px-1 text-sm font-semibold text-slate-600 dark:text-slate-300">Pick a game to see who is leading its tournament.</p>
+      <BoardSearch value={searchQuery} onChange={setSearchQuery} placeholder="Search games" />
 
-      <div className="overflow-auto custom-scrollbar flex-1 space-y-4">
-        {gamesLoading ? (
-          <div className="py-20 flex flex-col items-center gap-4">
-            <Loader2 className="w-8 h-8 animate-spin text-primary" />
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-              Loading Games...
-            </p>
-          </div>
-        ) : filteredGames.length === 0 ? (
-          <div className="py-32 flex flex-col items-center justify-center text-center space-y-6 animate-in fade-in zoom-in duration-500">
-            <div className="relative">
-              <div className="absolute inset-0 bg-primary/10 blur-3xl rounded-full" />
-              <div className="relative size-20 bg-slate-900/50 backdrop-blur-xl border border-white/5 rounded-2xl flex items-center justify-center shadow-2xl">
-                <span className="text-4xl opacity-50">📡</span>
-              </div>
-            </div>
-            <div className="space-y-1">
-              <p className="text-sm font-black text-white uppercase tracking-tighter italic">
-                No Active Signal
-              </p>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                No records found for "{searchQuery}"
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <div className="flex overflow-x-auto gap-2 pb-2 scrollbar-hide snap-x snap-mandatory" style={{ WebkitOverflowScrolling: "touch", msOverflowStyle: "none", scrollbarWidth: "none" } as any}>
-              {filteredGames.map((game: Game) => (
-                <button
-                  key={game.id}
-                  onClick={() => {
-                    if (activeGameId === game.id) {
-                      setIsSessionDropdownOpen(!isSessionDropdownOpen);
-                    } else {
-                      setSelectedGameId(game.id);
-                      setSelectedSessionId(null);
-                      setIsSessionDropdownOpen(true);
-                    }
-                  }}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border whitespace-nowrap transition-all snap-start shrink-0 ${
-                    activeGameId === game.id
-                      ? "bg-primary border-primary text-black"
-                      : "bg-white/5 border-white/10 text-slate-400 hover:border-primary/50 hover:text-white"
-                  }`}
-                >
-                  <img
-                    src={game.thumbnail_url || game.thumbnail}
-                    alt={game.title}
-                    className="w-6 h-6 rounded-md object-cover shrink-0"
-                  />
-                  <span className="font-black text-xs uppercase italic tracking-tighter max-w-[100px] truncate">
-                    {game.title}
-                  </span>
-                  {activeGameId === game.id && (
-                    <MdKeyboardArrowDown
-                      className={`transition-transform duration-200 ${isSessionDropdownOpen ? "rotate-180" : ""}`}
-                      size={16}
-                    />
-                  )}
+      {gamesLoading ? <BoardLoading /> : filteredGames.length === 0 ? (
+        <EmptyState icon={<MdSearchOff />} title={searchQuery ? "No games found" : "No tournament games yet"} hint={searchQuery ? `Nothing matches "${searchQuery}".` : undefined} />
+      ) : (
+        <>
+          <div className="-mx-3 flex snap-x gap-2.5 overflow-x-auto px-3 pb-1 no-scrollbar sm:mx-0 sm:px-0">
+            {filteredGames.map((g) => {
+              const on = g.id === activeGame?.id;
+              return (
+                <button key={g.id} onClick={() => { setSelectedGameId(g.id); setSession({ id: null, pool: 0, fee: 100 }); }} aria-pressed={on}
+                  className={`flex shrink-0 snap-start items-center gap-2.5 rounded-2xl border py-2 pl-2 pr-4 transition active:scale-[0.98] ${on ? "border-[#2f5bff] bg-[#2f5bff] text-white shadow-lg shadow-[#2f5bff]/25" : "border-slate-200 bg-white text-slate-900 dark:border-white/15 dark:bg-slate-900 dark:text-white"}`}>
+                  <img src={g.thumbnail_url || g.thumbnail} alt="" loading="lazy" className="size-10 rounded-xl bg-slate-100 object-cover dark:bg-slate-800" />
+                  <span className="max-w-32 truncate text-sm font-black">{g.title}</span>
                 </button>
-              ))}
-            </div>
-
-            {activeGameId && (
-              <div
-                className={
-                  isSessionDropdownOpen
-                    ? "animate-in slide-in-from-top-2 fade-in duration-200 block"
-                    : "hidden"
-                }
-              >
-                <GameSessionsList
-                  gameId={activeGameId}
-                  selectedSessionId={selectedSessionId}
-                  onSelectSession={(id, pool, fee, title) => {
-                    setSelectedSessionId(id);
-                    setSelectedSessionPool(pool);
-                    setSelectedSessionEntryFee(fee || 100);
-                    setSelectedSessionTitle(title || "Standard Tournament");
-                    setIsSessionDropdownOpen(false);
-                  }}
-                />
-              </div>
-            )}
-
-            {activeGameId && selectedSessionId && (
-              <div className="glass-card rounded-2xl border border-slate-200 dark:border-white/5 overflow-hidden">
-                <div className="px-1 py-4 md:py-6 bg-slate-50/50 dark:bg-black/20">
-                  <div className="mb-4">
-                    <h3 className="text-sm md:text-lg font-black text-slate-900 dark:text-white uppercase tracking-tighter">
-                      {selectedSessionTitle} Leaderboard
-                    </h3>
-                  </div>
-                  <SessionLeaderboardTable
-                    sessionId={selectedSessionId}
-                    user={user}
-                    prizePool={selectedSessionPool}
-                    entryFee={selectedSessionEntryFee}
-                    platformFeePercent={
-                      filteredGames.find((g: Game) => g.id === activeGameId)
-                        ?.platform_fee_percentage || 10
-                    }
-                  />
-                </div>
-              </div>
-            )}
+              );
+            })}
           </div>
-        )}
-      </div>
+
+          {!activeGame ? (
+            <EmptyState icon={<MdSportsEsports />} title="Choose a game" hint="Tap a game above to see its rankings and prizes." />
+          ) : (
+            <div className="space-y-4">
+              <SessionPicker gameId={activeGame.id} selectedSessionId={session.id} onSelect={(id, pool, fee) => setSession({ id, pool, fee: fee || 100 })} />
+
+              {session.id && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Prize pool</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xl font-black text-slate-900 dark:text-white"><ZASymbol className="text-sm" />{session.pool.toLocaleString()}</p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Entry fee</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xl font-black text-slate-900 dark:text-white"><ZASymbol className="text-sm" />{session.fee.toLocaleString()}</p>
+                    </div>
+                  </div>
+                  <SessionBoard sessionId={session.id} myId={user?.id} prizePool={session.pool} entryFee={session.fee} platformFeePercent={activeGame.platform_fee_percentage || 10} />
+                </>
+              )}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
