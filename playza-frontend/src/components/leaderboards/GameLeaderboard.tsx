@@ -51,17 +51,14 @@ function SessionPicker({ gameId, selectedSessionId, onSelect }: {
   }, [sessions, selectedSessionId, onSelect]);
 
   if (isLoading) return <BoardLoading />;
-  if (sessions.length === 0) return <EmptyState icon={<MdEmojiEvents />} title="No tournaments yet" hint="Check back when this game has a tournament running." />;
+  if (sessions.length === 0) return <EmptyState icon={<MdEmojiEvents />} title="No tournaments yet" />;
 
   const current = sessions.find((s) => s.id === selectedSessionId);
   return (
     <div className="space-y-2">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open}
         className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left active:scale-[0.99] dark:border-white/15 dark:bg-slate-900">
-        <span className="min-w-0">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Tournament</span>
-          <span className="block truncate font-black text-slate-900 dark:text-white">{current?.title || "Standard Tournament"}</span>
-        </span>
+        <span className="min-w-0 truncate font-black text-slate-900 dark:text-white">{current?.title || "Standard Tournament"}</span>
         <span className="flex shrink-0 items-center gap-2">
           {current && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${statusCls(current.status)}`}>{current.status}</span>}
           <MdKeyboardArrowDown className={`text-2xl text-slate-500 transition-transform dark:text-slate-300 ${open ? "rotate-180" : ""}`} />
@@ -108,7 +105,7 @@ function SessionBoard({ sessionId, myId, prizePool, entryFee, platformFeePercent
   }), [rows, netPool, myId, curve]);
 
   if (isLoading) return <BoardLoading />;
-  if (entries.length === 0) return <EmptyState icon={<MdEmojiEvents />} title="No scores yet" hint="Nobody has set a score in this tournament. Be the first." />;
+  if (entries.length === 0) return <EmptyState icon={<MdEmojiEvents />} title="No scores yet" />;
 
   const showPodium = entries.length >= 3;
   return (
@@ -139,7 +136,6 @@ function GameLeaderboard() {
 
   return (
     <div className="space-y-4">
-      <p className="px-1 text-sm font-semibold text-slate-600 dark:text-slate-300">Pick a game to see who is leading its tournament.</p>
       <BoardSearch value={searchQuery} onChange={setSearchQuery} placeholder="Search games" />
 
       {gamesLoading ? <BoardLoading /> : filteredGames.length === 0 ? (
@@ -160,23 +156,13 @@ function GameLeaderboard() {
           </div>
 
           {!activeGame ? (
-            <EmptyState icon={<MdSportsEsports />} title="Choose a game" hint="Tap a game above to see its rankings and prizes." />
+            <EmptyState icon={<MdSportsEsports />} title="Select a game" />
           ) : (
             <div className="space-y-4">
               <SessionPicker gameId={activeGame.id} selectedSessionId={session.id} onSelect={(id, pool, fee) => setSession({ id, pool, fee: fee || 100 })} />
 
               {session.id && (
                 <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Prize pool</p>
-                      <p className="mt-0.5 flex items-center gap-1 text-xl font-black text-slate-900 dark:text-white"><ZASymbol className="text-sm" />{session.pool.toLocaleString()}</p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Entry fee</p>
-                      <p className="mt-0.5 flex items-center gap-1 text-xl font-black text-slate-900 dark:text-white"><ZASymbol className="text-sm" />{session.fee.toLocaleString()}</p>
-                    </div>
-                  </div>
                   <SessionBoard sessionId={session.id} myId={user?.id} prizePool={session.pool} entryFee={session.fee} platformFeePercent={activeGame.platform_fee_percentage || 10} />
                 </>
               )}

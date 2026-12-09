@@ -44,7 +44,6 @@ const LoyaltyLeaderboard = () => {
 
   return (
     <div className="space-y-4">
-      <p className="px-1 text-sm font-semibold text-slate-600 dark:text-slate-300">Earn points by playing, winning and being active on Playza.</p>
       <BoardSearch value={searchQuery} onChange={(v) => { setSearchQuery(v); setPage(0); }} placeholder="Search players" />
 
       {me && (

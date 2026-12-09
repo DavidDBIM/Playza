@@ -32,10 +32,7 @@ const LeaderBoard = () => {
       />
 
       <div className="mx-auto w-full max-w-3xl space-y-4 px-3 pt-2 sm:px-4">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white md:text-3xl">Leaderboard</h1>
-          <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">See who's on top and where you stand</p>
-        </div>
+        <h1 className="px-1 text-base font-black uppercase tracking-[0.16em] text-[#2f5bff] dark:text-blue-400">Leaderboard</h1>
 
         <div role="tablist" className="flex gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-white/5">
           {TABS.map(({ id, icon: Icon, label }) => {

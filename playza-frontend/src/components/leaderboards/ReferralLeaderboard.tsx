@@ -29,7 +29,6 @@ const ReferralLeaderboard = () => {
 
   return (
     <div className="space-y-4">
-      <p className="px-1 text-sm font-semibold text-slate-600 dark:text-slate-300">The players who have brought the most friends to Playza.</p>
       <BoardSearch value={searchQuery} onChange={setSearchQuery} placeholder="Search referrers" />
 
       {me && (
