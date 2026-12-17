@@ -1,5 +1,9 @@
-import { User, Trophy, Play, Star, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { User, Play, Share2, Loader2 } from "lucide-react";
 import { QuickFeedback } from "../feedback/QuickFeedback";
+import { useAuth } from "@/context/auth";
+import ShareResultSheet from "@/components/result/ShareResultSheet";
+import type { ResultData } from "@/components/result/resultTypes";
 
 interface LeaderboardEntry {
   best_score: number;
@@ -31,6 +35,22 @@ const GameOverLeaderboard = ({
   leaderboard,
   submissionError,
 }: GameOverLeaderboardProps) => {
+  const { user } = useAuth();
+  const [sharing, setSharing] = useState(false);
+  const shareData: ResultData = {
+    outcome: "score",
+    mode: "tournament",
+    gameName: gameName && gameName !== "Current Game" ? gameName : "Playza",
+    playerName: user?.username,
+    score,
+    rank,
+    headline: isHighScore ? "New high score" : "Game over",
+    stats: [
+      { label: "Rank", value: `#${rank}` },
+      ...(previousBest ? [{ label: "Previous best", value: previousBest.toLocaleString() }] : []),
+    ],
+  };
+
   /**
    * Neighborhood Window Algorithm
    * ─────────────────────────────
@@ -68,16 +88,14 @@ const GameOverLeaderboard = ({
     <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
       <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col items-center relative overflow-hidden">
 
-        <div className="flex items-center gap-2 mb-2 text-primary z-10">
-          <Trophy className="w-8 h-8" />
-        </div>
+        <img src="/logo.webp" alt="Playza" className="h-5 w-auto mb-5 z-10" />
 
-        <h2 className="text-3xl font-black uppercase italic tracking-tighter text-white mb-1 z-10">Game Over</h2>
-        <p className="text-slate-400 text-xs font-bold uppercase tracking-widest mb-4 z-10 flex items-center gap-1">
-          <Star className="w-3 h-3 text-yellow-500" />
-          Final Score: <span className="text-white">{score.toLocaleString()}</span>
+        <p className="text-xs font-black uppercase tracking-[0.28em] text-slate-300 z-10">Game over</p>
+        <p className="mt-2 text-5xl font-black tabular-nums tracking-tight text-white z-10">
+          {score.toLocaleString()} <span className="text-lg font-bold text-slate-300">pts</span>
         </p>
-        
+        <p className="mt-2 mb-4 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-slate-100 z-10">Rank #{rank}{gameName && gameName !== "Current Game" ? ` · ${gameName}` : ""}</p>
+
         {/* Score Rejection Warning */}
         {submissionError && (
           <div className="w-full bg-amber-500/10 border border-amber-500/20 text-amber-200 p-3 rounded-lg text-xs font-bold mb-4 z-10 text-center leading-relaxed animate-in fade-in slide-in-from-top-2">
@@ -111,7 +129,7 @@ const GameOverLeaderboard = ({
 
         {/* Live Neighborhood Leaderboard */}
         <div className="w-full bg-slate-950/50 rounded-xl border border-white/5 p-4 mb-6 z-10">
-          <h3 className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-3 flex items-center gap-2">
+          <h3 className="text-[10px] text-slate-300 font-bold uppercase tracking-widest mb-3 flex items-center gap-2">
             <User className="w-3 h-3" />
             Your Standing — Rank #{rank}
           </h3>
@@ -123,12 +141,12 @@ const GameOverLeaderboard = ({
                   key={entry.rank}
                   className={`flex items-center justify-between p-2.5 rounded-xl text-xs ${
                     entry.isCurrentUser
-                      ? "bg-primary/10 border border-primary/20 text-primary font-black"
-                      : "text-slate-400 font-medium"
+                      ? "bg-white/10 border border-white/20 text-white font-black"
+                      : "text-slate-200 font-medium"
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className={`w-6 text-center font-black tabular-nums ${entry.rank <= 3 ? "text-yellow-500" : ""}`}>
+                    <span className={`w-6 text-center font-black tabular-nums ${entry.rank <= 3 ? "text-yellow-300" : ""}`}>
                       #{entry.rank}
                     </span>
                     <span>{entry.isCurrentUser ? "You ⬅" : entry.name}</span>
@@ -141,7 +159,7 @@ const GameOverLeaderboard = ({
             // Loading fallback — shows while leaderboard is being fetched or in demo mode
             <div className="flex flex-col items-center gap-2 py-4">
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
-              <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">
+              <p className="text-[10px] text-slate-300 uppercase tracking-widest font-bold">
                 Loading rankings...
               </p>
             </div>
@@ -152,15 +170,22 @@ const GameOverLeaderboard = ({
         <div className="w-full space-y-3 z-10">
           <button
             onClick={playAgain}
-            className="w-full flex items-center justify-center gap-2 bg-primary/10 text-primary border border-primary/20 py-3 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-primary/20 transition-colors"
+            className="w-full flex items-center justify-center gap-2 bg-[#2f5bff] text-white border border-[#2f5bff] py-3 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-primary/20 transition-colors"
           >
             <Play className="w-4 h-4" />
             Play Again &amp; Climb
           </button>
+          <button
+            onClick={() => setSharing(true)}
+            className="w-full flex items-center justify-center gap-2 bg-white/10 text-white border border-white/20 py-3 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-white/15 transition-colors"
+          >
+            <Share2 className="w-4 h-4" />
+            Share score
+          </button>
           {onBackToSession && (
             <button
               onClick={onBackToSession}
-              className="w-full flex items-center justify-center gap-2 bg-slate-800 text-slate-300 border border-slate-700 py-3 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-slate-700 transition-colors"
+              className="w-full flex items-center justify-center gap-2 bg-slate-800 text-slate-100 border border-slate-600 py-3 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-slate-700 transition-colors"
             >
               Return to Session
             </button>
@@ -169,6 +194,7 @@ const GameOverLeaderboard = ({
 
         <QuickFeedback gameName={gameName} />
       </div>
+      {sharing && <ShareResultSheet data={shareData} onClose={() => setSharing(false)} />}
     </div>
   );
 };
