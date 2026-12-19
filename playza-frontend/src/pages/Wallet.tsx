@@ -73,8 +73,6 @@ const Wallet = ({ onWithdrawClick }: WalletProps) => {
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-8">
         <WalletBalance
           balance={balance?.balance || 0}
-          totalDeposited={balance?.total_deposited}
-          totalWithdrawn={balance?.total_withdrawn}
           onWithdrawClick={onWithdrawClick}
         />
         <BankInfo />
