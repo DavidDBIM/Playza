@@ -57,17 +57,32 @@ const PAYMENT_CHANNELS: Record<string, string[]> = {
   transfer: ['bank_transfer', 'bank'],
 }
 
+// FRONTEND_URL is a comma-separated allow-list of sites. Send the customer back to
+// the site they started from (if it's on the list), otherwise the first entry.
+function resolveFrontendUrl(requestOrigin?: string): string {
+  const allowed = (process.env.FRONTEND_URL || '')
+    .split(',')
+    .map((u) => u.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+  const origin = requestOrigin?.replace(/\/+$/, '')
+  if (origin && allowed.includes(origin)) return origin
+  if (!allowed[0]) throw new Error('FRONTEND_URL is not configured on the server')
+  return allowed[0]
+}
+
 export async function initializeDeposit(
   userId: string,
   amount: number,
   email: string,
-  method?: string
+  method?: string,
+  requestOrigin?: string
 ) {
   amount = Number(amount)
   if (!Number.isInteger(amount) || amount < MIN_DEPOSIT) {
     throw new Error(`Minimum deposit is ₦${MIN_DEPOSIT}`)
   }
 
+  const frontendUrl = resolveFrontendUrl(requestOrigin) // fail early, before any DB write
   const fee = calculateDepositFee(amount)
   const chargeTotal = amount + fee
   const reference = `PLZ-DEP-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
@@ -81,9 +96,11 @@ export async function initializeDeposit(
     reference,
     meta: { fee, charge_total: chargeTotal, currency: 'NGN', method: method ?? null },
   })
-  if (insertError) throw new Error('Could not start deposit, please try again')
+  if (insertError) {
+    console.error('[deposit] could not insert pending transaction:', insertError)
+    throw new Error('Could not start deposit, please try again')
+  }
 
-  const frontendUrl = process.env.FRONTEND_URL?.split(',')[0]?.trim()
   const channels = method ? PAYMENT_CHANNELS[method] : undefined
 
   const result = await paystackRequest(`${PAYSTACK_BASE}/transaction/initialize`, {
@@ -100,6 +117,7 @@ export async function initializeDeposit(
   })
 
   if (!result.status) {
+    console.error('[deposit] Paystack rejected initialize:', result.message)
     await supabaseAdmin
       .from('transactions')
       .update({ status: 'failed' })

@@ -37,7 +37,7 @@ router.get('/balance', requireAuth, async (req: AuthRequest, res: Response) => {
 router.post('/deposit/initialize', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { amount, method } = req.body
-    const data = await initializeDeposit(req.user!.id, amount, req.user!.email, method)
+    const data = await initializeDeposit(req.user!.id, amount, req.user!.email, method, req.headers.origin as string | undefined)
     res.json({ success: true, data })
   } catch (err: any) {
     res.status(400).json({ success: false, message: err.message })
