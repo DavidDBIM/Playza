@@ -31,6 +31,7 @@ const Registration = lazy(() => import("./pages/Registration"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Wallet = lazy(() => import("./pages/Wallet"));
 const Transactions = lazy(() => import("./pages/Transactions"));
+const Deposit = lazy(() => import("./pages/Deposit"));
 const DepositCallback = lazy(() => import("./pages/DepositCallback"));
 const Withdrawal = lazy(() => import("./pages/Withdrawal"));
 const MyGames = lazy(() => import("./pages/MyGames"));
@@ -259,7 +260,8 @@ const AppContent = () => {
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/wallet/transactions" element={<Transactions />} />
               <Route path="/referral" element={<Referral />} />
-                            <Route path="/wallet/deposit/callback" element={<DepositCallback />} />
+              <Route path="/wallet/deposit" element={<Deposit />} />
+              <Route path="/wallet/deposit/callback" element={<DepositCallback />} />
               <Route path="/wallet/withdraw" element={<Withdrawal />} />
               <Route
                 path="/wallet/withdraw/success"
