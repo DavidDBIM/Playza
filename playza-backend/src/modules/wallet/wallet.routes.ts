@@ -9,6 +9,7 @@ import {
   verifyBankAccount,
   getBankList,
   paystackWebhook,
+  WebhookSignatureError,
   deductBalance,
 } from './wallet.service'
 
@@ -35,8 +36,8 @@ router.get('/balance', requireAuth, async (req: AuthRequest, res: Response) => {
 
 router.post('/deposit/initialize', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
-    const { amount, currency } = req.body
-    const data = await initializeDeposit(req.user!.id, amount, req.user!.email, currency)
+    const { amount, method } = req.body
+    const data = await initializeDeposit(req.user!.id, amount, req.user!.email, method)
     res.json({ success: true, data })
   } catch (err: any) {
     res.status(400).json({ success: false, message: err.message })
@@ -45,7 +46,7 @@ router.post('/deposit/initialize', requireAuth, async (req: AuthRequest, res: Re
 
 router.get('/deposit/verify/:reference', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
-    const data = await verifyDeposit(req.params.reference)
+    const data = await verifyDeposit(req.params.reference, req.user!.id)
     res.json({ success: true, data })
   } catch (err: any) {
     res.status(400).json({ success: false, message: err.message })
@@ -92,13 +93,16 @@ router.post('/verify-account', requireAuth, async (req: AuthRequest, res: Respon
   }
 })
 
+// Body arrives as a raw Buffer (see express.raw in index.ts) — required for signature checks.
 router.post('/webhook/paystack', async (req: Request, res: Response) => {
   try {
-    const signature = req.headers['x-paystack-signature'] as string
-    await paystackWebhook(req.body, signature)
+    const signature = req.headers['x-paystack-signature'] as string | undefined
+    await paystackWebhook(req.body as Buffer, signature)
     res.sendStatus(200)
   } catch (err: any) {
-    res.sendStatus(400)
+    if (err instanceof WebhookSignatureError) return res.sendStatus(401)
+    console.error('[paystack webhook]', err.message)
+    res.sendStatus(500) // non-2xx makes Paystack retry
   }
 })
 

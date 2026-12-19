@@ -33,6 +33,13 @@ export interface InitializeDepositResponse {
   authorization_url: string;
   reference: string;
   amount: number;
+  fee: number;
+  total: number;
+}
+
+export interface VerifyDepositResponse {
+  status: "successful" | "pending" | "failed";
+  amount?: number;
 }
 
 export const walletApi = {
@@ -41,12 +48,15 @@ export const walletApi = {
     return response.data.data;
   },
 
-  initializeDeposit: async (amount: number): Promise<InitializeDepositResponse> => {
-    const response = await axiosInstance.post("/wallet/deposit/initialize", { amount });
+  initializeDeposit: async (
+    amount: number,
+    method?: "card" | "transfer"
+  ): Promise<InitializeDepositResponse> => {
+    const response = await axiosInstance.post("/wallet/deposit/initialize", { amount, method });
     return response.data.data;
   },
 
-  verifyDeposit: async (reference: string) => {
+  verifyDeposit: async (reference: string): Promise<VerifyDepositResponse> => {
     const response = await axiosInstance.get(`/wallet/deposit/verify/${reference}`);
     return response.data.data;
   },

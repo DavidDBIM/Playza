@@ -14,7 +14,8 @@ export const useWallet = () => {
 
 export const useDepositMutation = () => {
   return useMutation({
-    mutationFn: (amount: number) => walletApi.initializeDeposit(amount),
+    mutationFn: ({ amount, method }: { amount: number; method?: "card" | "transfer" }) =>
+      walletApi.initializeDeposit(amount, method),
   });
 };
 
