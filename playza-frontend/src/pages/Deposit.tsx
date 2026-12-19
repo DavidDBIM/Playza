@@ -1,18 +1,16 @@
 import { useState } from "react";
 import { useSearchParams, useNavigate } from "react-router";
-import { Loader2, ArrowLeft, XCircle, CreditCard, Building2 } from "lucide-react";
+import { Loader2, ArrowLeft, XCircle, ShieldCheck } from "lucide-react";
 import { ZASymbol } from "@/components/currency/ZASymbol";
 import { useDepositMutation } from "@/hooks/wallet/useWallet";
 import { useAuth } from "@/context/auth";
-
-const MIN_DEPOSIT = 100;
+import { calculateDepositFee, MIN_DEPOSIT } from "@/lib/depositFee";
 
 export default function Deposit() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   
   const amountStr = searchParams.get("amount") || "0";
-  const method = searchParams.get("method") || "card";
   
   const [status, setStatus] = useState<"idle" | "processing" | "failed">("idle");
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -22,8 +20,7 @@ export default function Deposit() {
   const amount = Number(amountStr);
   const isValidAmount = Number.isInteger(amount) && amount >= MIN_DEPOSIT;
   // Display only — the server recalculates the fee and is the source of truth.
-  // Keep in sync with calculateDepositFee() in playza-backend/.../wallet.service.ts
-  const fee = Math.max(50, Math.ceil(amount * 0.015));
+  const fee = calculateDepositFee(amount);
   const total = amount + fee;
 
   const handlePay = async () => {
@@ -31,10 +28,9 @@ export default function Deposit() {
     setStatus("processing");
     setErrorMessage("");
     try {
-      const data = await initializeDeposit({
-        amount,
-        method: method === "transfer" ? "transfer" : "card",
-      });
+      // No payment method is sent: Paystack's checkout page lets the customer
+      // pick card, bank transfer or USSD themselves.
+      const data = await initializeDeposit({ amount });
       // Hand off to Paystack's hosted checkout. They send the user back to
       // /wallet/deposit/callback, which verifies the payment.
       window.location.href = data.authorization_url;
@@ -71,10 +67,10 @@ export default function Deposit() {
               <h3 className="text-xs font-black uppercase tracking-widest text-slate-500 mb-4 px-1">Summary</h3>
               
               <div className="flex items-center justify-between mb-4 px-1">
-                <span className="font-bold text-slate-700 dark:text-slate-300 text-sm tracking-widest uppercase">Method</span>
+                <span className="font-bold text-slate-700 dark:text-slate-300 text-sm tracking-widest uppercase">Pay with</span>
                 <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                  {method === "card" ? <CreditCard size={18} className="text-primary" /> : <Building2 size={18} className="text-primary"/>}
-                  <span className="capitalize">{method}</span>
+                  <ShieldCheck size={18} className="text-emerald-500" />
+                  <span>Paystack</span>
                 </div>
               </div>
 
