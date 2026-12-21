@@ -56,7 +56,8 @@ router.get('/deposit/verify/:reference', requireAuth, async (req: AuthRequest, r
 router.post('/withdraw', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { amount, bank_account_id } = req.body
-    const data = await requestWithdrawal(req.user!.id, amount, bank_account_id)    res.json({ success: true, data })
+    const data = await requestWithdrawal(req.user!.id, amount, bank_account_id)
+    res.json({ success: true, data })
   } catch (err: any) {
     res.status(400).json({ success: false, message: err.message })
   }
