@@ -1,4 +1,4 @@
-import { useParams, useNavigate, useLocation } from "react-router";
+import { useParams, useNavigate } from "react-router";
 import { useGames } from "@/hooks/gamesession/useGameSession";
 import { X, Loader2, Maximize, Minimize } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -30,11 +30,9 @@ interface Session {
 const GamePlay = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
   const toast = useToast();
   const { isOnline } = useConnectivity();
 
-  const isDemo = new URLSearchParams(location.search).get("mode") === "demo";
 
   const [isLoading, setIsLoading] = useState(true);
   const [gameOverData, setGameOverData] = useState<{
@@ -79,12 +77,10 @@ const GamePlay = () => {
         if (res.success && res.result) {
           setActiveSession(res.result);
 
-          if (!isDemo) {
-            // -- SECURITY HANDSHAKE --
-            const roundRes = await startRound(res.result.id);
-            if (roundRes.success) {
-              setCurrentRoundId(roundRes.roundId);
-            }
+          // -- SECURITY HANDSHAKE --
+          const roundRes = await startRound(res.result.id);
+          if (roundRes.success) {
+            setCurrentRoundId(roundRes.roundId);
           }
         }
       } catch {
@@ -205,7 +201,7 @@ const GamePlay = () => {
   // Prevent accidental reload cheating
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (currentRoundId && !gameOverData && !isDemo) {
+      if (currentRoundId && !gameOverData) {
         e.preventDefault();
         e.returnValue = "Are you sure you want to exit? This will count as an abandoned attempt.";
         return e.returnValue;
@@ -213,7 +209,7 @@ const GamePlay = () => {
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [currentRoundId, gameOverData, isDemo]);
+  }, [currentRoundId, gameOverData]);
 
   // Offline Score Buffer Sync
   useEffect(() => {
@@ -608,7 +604,7 @@ const GamePlay = () => {
                     {
                       type: "PLAYZA_SESSION_CONFIG",
                       payload: {
-                        locked: !isDemo,
+                        locked: true,
                         sessionId: activeSession?.id,
                         aimAssistPolicy:
                           game.capabilities?.aimAssist || "always",
@@ -646,19 +642,7 @@ const GamePlay = () => {
           submissionError={gameOverData.submissionError}
           playAgain={() => {
             setGameOverData(null);
-            if (isDemo) {
-              setIsLoading(true);
-              const iframe = document.querySelector("iframe");
-              if (iframe) {
-                const originalSrc = iframe.src;
-                iframe.src = "about:blank";
-                setTimeout(() => {
-                  iframe.src = originalSrc;
-                }, 10);
-              }
-            } else {
-              setShowLiveEntry(true);
-            }
+            setShowLiveEntry(true);
           }}
           onBackToSession={() => navigate(`/games/${game.slug}/session`)}
         />
@@ -692,7 +676,7 @@ const GamePlay = () => {
             // Store bundle so it can be injected once the iframe reloads
             if (bundle) setPendingBundle(bundle.grants);
 
-            if (activeSession && !isDemo) {
+            if (activeSession) {
               try {
                 const roundRes = await startRound(activeSession.id);
                 if (roundRes.success) {

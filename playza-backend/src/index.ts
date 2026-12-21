@@ -7,7 +7,8 @@ import cookieParser from 'cookie-parser'
 import cron from 'node-cron'
 import { createServer } from 'http'
 import { supabaseAdmin as supabase } from './config/supabase'
-import { finalizeSessionAndPayout } from './modules/gamesession/gamesession.service'
+import { runArenaRoundsJob } from './lib/arenaRounds'
+import adminWithdrawalsRoutes from './modules/admin/withdrawals.routes'
 import { runQuizReminderJob, runQuizLifecycleJob, setQuizReminderIo } from './lib/quizReminders'
 import { runChessLifecycleJob, runChessReminderJob } from './lib/chessReminders'
 import { sweepAbandonedChessGames } from './modules/chess/chess.service'
@@ -92,6 +93,7 @@ app.use('/api/admin/social-tasks', adminSocialTaskRoutes)
 app.use('/api/users', usersRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/admin/rewards', adminRewardsRoutes)
+app.use('/api/admin/withdrawals', adminWithdrawalsRoutes)
 app.use('/api/wallet', walletRoutes)
 app.use('/api/chess', chessRoutes)
 app.use('/api/darts', dartsRoutes)
@@ -130,29 +132,9 @@ setQuizReminderIo(io)
 
 // ── Background jobs ───────────────────────────────────────────────────────────
 
-// Auto-finalize game sessions that ended 30+ minutes ago
-cron.schedule('*/5 * * * *', async () => {
-  try {
-    const thirtyMinsAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString()
-    const { data: sessions, error } = await supabase
-      .from('game_sessions')
-      .select('id')
-      .eq('status', 'active')
-      .lt('end_time', thirtyMinsAgo)
-
-    if (error) { console.error('[CRON] Error fetching sessions to finalize:', error); return }
-    for (const session of sessions) {
-      console.log(`[CRON] Auto-finalizing session ${session.id}...`)
-      await finalizeSessionAndPayout(session.id)
-    }
-  } catch (err) {
-    console.error('[CRON] Auto-payout error:', err)
-  }
-})
-
-// Quiz tournament lifecycle — runs every minute
+// Daily Arena rounds: open, close + pay out, create the next one, clear old leaderboards (every minute)
 cron.schedule('* * * * *', async () => {
-  await runQuizLifecycleJob()
+  await runArenaRoundsJob()
 })
 
 // Quiz tournament reminders — runs every 30 minutes

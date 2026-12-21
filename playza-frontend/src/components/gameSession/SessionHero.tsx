@@ -1,6 +1,6 @@
 import { formatZAAmount } from "@/lib/formatCurrency";
 import { ZASymbol } from "@/components/currency/ZASymbol";
-import { Gamepad2, PlayCircle, Users, TrendingUp } from "lucide-react";
+import { PlayCircle, Users, TrendingUp } from "lucide-react";
 import { useState, useEffect } from "react";
 import { getRemainingTime } from "@/lib/formatDate";
 
@@ -16,7 +16,6 @@ type SessionHeroProps = {
   status: string;
   gameName?: string;
   onLiveClick: () => void;
-  onDemoClick: () => void;
 };
 
 const SessionHero = ({
@@ -31,7 +30,6 @@ const SessionHero = ({
   status,
   gameName,
   onLiveClick,
-  onDemoClick,
 }: SessionHeroProps) => {
   const [timeLeft, setTimeLeft] = useState(getRemainingTime(endTime));
 
@@ -142,13 +140,6 @@ const SessionHero = ({
             >
               <PlayCircle className="md:text-xl" />
               {isUpcoming ? "Coming Soon" : "Enter Live Game"}
-            </button>
-            <button
-              onClick={onDemoClick}
-              className="sm:flex-none bg-accent dark:text-white font-bold px-2 md:px-4 lg:px-8 py-2 md:py-3 rounded-xl border border-slate-900/10 dark:border-white/10 flex items-center text-xs sm:text-base justify-center gap-2 cursor-pointer"
-            >
-              <Gamepad2 className="md:text-xl" />
-              Play Demo
             </button>
           </div>
         </div>

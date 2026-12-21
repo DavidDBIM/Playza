@@ -129,10 +129,12 @@ export async function getArenaLeaderboard(gameId: string, period: LeaderboardPer
       user_id,
       best_score,
       payout_amount,
-      session:session_id!inner(game_id, end_time),
+      session:session_id!inner(game_id, end_time, status),
       users:user_id(username, avatar_url)
     `)
     .eq('session.game_id', gameId)
+    // Past rounds are not kept: the board always shows the round that is running now
+    .eq('session.status', 'active')
 
   if (cutoff) {
     query = query.gte('session.end_time', cutoff)

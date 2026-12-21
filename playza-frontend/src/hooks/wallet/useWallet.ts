@@ -22,12 +22,8 @@ export const useDepositMutation = () => {
 export const useWithdrawMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: {
-      amount: number;
-      bank_code: string;
-      account_number: string;
-      account_name: string;
-    }) => walletApi.requestWithdrawal(data),
+    mutationFn: (data: { amount: number; bank_account_id: string }) =>
+      walletApi.requestWithdrawal(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["wallet", "balance"] });
       queryClient.invalidateQueries({ queryKey: ["wallet", "transactions"] });

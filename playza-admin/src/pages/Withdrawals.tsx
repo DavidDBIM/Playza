@@ -1,290 +1,348 @@
-import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router';
-import { 
-  MdReceiptLong, 
-  MdSearch,
-  MdKeyboardArrowDown,
-  MdVisibility,
-  MdFiberManualRecord,
-  MdCheckCircle,
-  MdCancel
-} from 'react-icons/md';
-import { ZASymbol } from '../components/currency/ZASymbol';
-import { Button } from '../components/ui/button';
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuTrigger 
-} from '../components/ui/dropdown-menu';
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
-} from '../components/ui/table';
-import { withdrawalsData, withdrawalsStats } from '../data/withdrawalsData';
-import type { WithdrawalRecord } from '../types/withdrawal';
+import React, { useState } from "react";
+import { MdReceiptLong, MdSearch, MdContentCopy, MdCheckCircle, MdCancel } from "react-icons/md";
+import { ZASymbol } from "../components/currency/ZASymbol";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../components/ui/table";
+import {
+  useAdminWithdrawals,
+  useMarkWithdrawalPaid,
+  useRejectWithdrawal,
+} from "../hooks/use-withdrawals";
+import type { WithdrawalRecord } from "../types/withdrawal";
+
+const FILTERS = [
+  { id: "pending", label: "To pay" },
+  { id: "successful", label: "Paid" },
+  { id: "failed", label: "Rejected" },
+  { id: "all", label: "All" },
+];
+
+const STATUS_STYLE: Record<WithdrawalRecord["status"], string> = {
+  pending: "bg-amber-500/10 text-amber-500 border-amber-500/20",
+  successful: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
+  failed: "bg-rose-500/10 text-rose-500 border-rose-500/20",
+};
+const STATUS_LABEL: Record<WithdrawalRecord["status"], string> = {
+  pending: "Waiting to be paid",
+  successful: "Paid",
+  failed: "Rejected",
+};
+
+const fmtDate = (d: string | null) =>
+  d ? new Date(d).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" }) : "";
 
 const Withdrawals: React.FC = () => {
-  const navigate = useNavigate();
-  const [data, setData] = useState(withdrawalsData);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All Status');
+  const [status, setStatus] = useState("pending");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [paying, setPaying] = useState<WithdrawalRecord | null>(null);
+  const [rejecting, setRejecting] = useState<WithdrawalRecord | null>(null);
+  const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const handleStatusChange = (id: string, newStatus: WithdrawalRecord['status']) => {
-    setData(prev => prev.map(wd => wd.id === id ? { ...wd, status: newStatus } : wd));
+  const { data, isLoading, isError } = useAdminWithdrawals({ status, page, limit: 20, search });
+  const markPaid = useMarkWithdrawalPaid();
+  const reject = useRejectWithdrawal();
+
+  const stats = data?.stats;
+  const withdrawals = data?.withdrawals ?? [];
+  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / 20));
+
+  const errText = (e: unknown) =>
+    (e as { response?: { data?: { message?: string } } })?.response?.data?.message || "Something went wrong";
+
+  const confirmPaid = async () => {
+    if (!paying) return;
+    try {
+      const res = await markPaid.mutateAsync(paying.id);
+      setNotice({ ok: true, text: res.message });
+    } catch (e) {
+      setNotice({ ok: false, text: errText(e) });
+    }
+    setPaying(null);
   };
 
-  const filteredWithdrawals = useMemo(() => {
-    return data.filter(wd => {
-      const searchLower = searchQuery.toLowerCase();
-      const matchesSearch = 
-        wd.id.toLowerCase().includes(searchLower) || 
-        wd.username.toLowerCase().includes(searchLower) ||
-        wd.fullName.toLowerCase().includes(searchLower) ||
-        wd.method.toLowerCase().includes(searchLower);
-      
-      const matchesStatus = statusFilter === 'All Status' || wd.status === statusFilter;
-      
-      return matchesSearch && matchesStatus;
-    });
-  }, [data, searchQuery, statusFilter]);
+  const confirmReject = async () => {
+    if (!rejecting || !reason.trim()) return;
+    try {
+      const res = await reject.mutateAsync({ id: rejecting.id, reason: reason.trim() });
+      setNotice({ ok: true, text: res.message });
+    } catch (e) {
+      setNotice({ ok: false, text: errText(e) });
+    }
+    setRejecting(null);
+    setReason("");
+  };
+
+  const copy = (text: string) => navigator.clipboard?.writeText(text);
+
+  const cards = [
+    { label: "To pay", value: String(stats?.pendingCount ?? 0), money: false },
+    { label: "Amount to pay", value: (stats?.pendingTotal ?? 0).toLocaleString(), money: true },
+    { label: "Paid today", value: (stats?.paidToday ?? 0).toLocaleString(), money: true },
+    { label: "Total paid out", value: (stats?.totalPaid ?? 0).toLocaleString(), money: true },
+  ];
 
   return (
     <main className="p-4 space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-linear-to-br from-primary to-blue-600 flex items-center justify-center shadow-md shadow-primary/30">
-            <MdReceiptLong className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-black text-foreground tracking-tight uppercase">
-              Withdrawals
-            </h1>
-            <p className="text-xs text-muted-foreground font-medium">
-              Process player withdrawal requests and manage payouts
-            </p>
-          </div>
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-2xl bg-linear-to-br from-primary to-blue-600 flex items-center justify-center shadow-md shadow-primary/30">
+          <MdReceiptLong className="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-black text-foreground tracking-tight uppercase">Withdrawals</h1>
+          <p className="text-xs text-muted-foreground font-medium">
+            Send the money to the account shown, then click “Mark as paid”. The player is emailed automatically.
+          </p>
         </div>
       </div>
 
+      {notice && (
+        <div
+          className={`rounded-xl px-4 py-3 text-sm font-bold border flex items-center justify-between ${
+            notice.ok
+              ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+              : "bg-rose-500/10 text-rose-600 border-rose-500/20"
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button onClick={() => setNotice(null)} className="text-xs underline">
+            dismiss
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {withdrawalsStats.map((stat, i) => (
-          <div
-            key={i}
-            className="bg-card border border-border rounded-2xl px-4 py-3 shadow-sm hover:border-primary/50 transition-all group"
-          >
-            <p className="text-xs text-muted-foreground font-black uppercase tracking-titles tracking-wider mb-1">
-              {stat.label}
-            </p>
-            <div className="flex items-end justify-between">
-              <h3 className="text-2xl font-black text-foreground font-number group-hover:text-primary transition-colors flex items-center gap-1">
-                {(stat.label.toLowerCase().includes('total') || stat.label.toLowerCase().includes('payouts') || stat.label.toLowerCase().includes('today')) && <ZASymbol className="scale-75" />}
-                {stat.value}
-              </h3>
-              <span
-                className={`text-[10px] font-black px-1.5 py-0.5 rounded-lg ${stat.trend === "up" ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600" : "bg-rose-100 dark:bg-rose-900/30 text-rose-600"}`}
-              >
-                {stat.change}
-              </span>
-            </div>
+        {cards.map((c) => (
+          <div key={c.label} className="bg-card border border-border rounded-2xl px-4 py-3 shadow-sm">
+            <p className="text-xs text-muted-foreground font-black uppercase tracking-wider mb-1">{c.label}</p>
+            <h3 className="text-2xl font-black text-foreground flex items-center gap-1">
+              {c.money && <ZASymbol className="scale-75" />}
+              {c.value}
+            </h3>
           </div>
         ))}
       </div>
 
       <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
         <div className="p-4 border-b border-border flex flex-wrap items-center justify-between gap-3 bg-muted/30">
-          <div className="relative flex-1 min-w-0">
+          <div className="flex gap-2 flex-wrap">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id}
+                onClick={() => {
+                  setStatus(f.id);
+                  setPage(1);
+                }}
+                className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-colors ${
+                  status === f.id
+                    ? "bg-primary text-white border-primary"
+                    : "bg-muted text-muted-foreground border-border hover:text-foreground"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative min-w-60 flex-1 max-w-sm">
             <MdSearch className="-translate-y-1/2 absolute left-3 top-1/2 text-muted-foreground text-lg" />
             <input
               type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by ID, Name or Method..."
-              className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-muted border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary transition-all font-medium"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search name, email, account, reference..."
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-muted border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary font-medium"
             />
           </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="h-10 border border-border bg-muted rounded-xl text-xs font-black py-2 px-4 text-foreground cursor-pointer hover:bg-muted/80 transition-all flex items-center gap-3 uppercase tracking-wider min-w-40 justify-between"
-              >
-                {statusFilter}
-                <MdKeyboardArrowDown className="text-lg text-primary" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="bg-card border border-border shadow-xl rounded-xl min-w-45 p-2 z-50">
-              <DropdownMenuItem
-                onClick={() => setStatusFilter("All Status")}
-                className="text-[10px] font-black uppercase tracking-widest py-3 px-4 rounded-lg cursor-pointer hover:bg-primary/5"
-              >
-                All Requests
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setStatusFilter("Pending")}
-                className="text-[10px] font-black uppercase tracking-widest py-3 px-4 rounded-lg cursor-pointer text-amber-500 hover:bg-amber-500/5"
-              >
-                Pending Action
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setStatusFilter("Processing")}
-                className="text-[10px] font-black uppercase tracking-widest py-3 px-4 rounded-lg cursor-pointer text-blue-500 hover:bg-blue-500/5"
-              >
-                In Processing
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setStatusFilter("Successful")}
-                className="text-[10px] font-black uppercase tracking-widest py-3 px-4 rounded-lg cursor-pointer text-emerald-500 hover:bg-emerald-500/5"
-              >
-                Successful
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setStatusFilter("Failed")}
-                className="text-[10px] font-black uppercase tracking-widest py-3 px-4 rounded-lg cursor-pointer text-rose-500 hover:bg-rose-500/5"
-              >
-                Failed
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
 
-        <div className="overflow-x-auto min-h-100">
+        <div className="overflow-x-auto">
           <Table>
-            <TableHeader className="bg-muted/30">
-              <TableRow className="hover:bg-transparent border-b border-border h-auto">
-                <TableHead className="px-6 py-4 text-[10px] uppercase tracking-wider h-auto font-black text-muted-foreground whitespace-nowrap">
-                  Withdrawal ID
-                </TableHead>
-                <TableHead className="px-6 py-4 text-[10px] uppercase tracking-wider h-auto font-black text-muted-foreground whitespace-nowrap">
-                  Requester
-                </TableHead>
-                <TableHead className="px-6 py-4 text-[10px] uppercase tracking-wider h-auto font-black text-muted-foreground whitespace-nowrap">
-                  Amount
-                </TableHead>
-                <TableHead className="px-6 py-4 text-[10px] uppercase tracking-wider h-auto font-black text-muted-foreground whitespace-nowrap">
-                  Method & Details
-                </TableHead>
-                <TableHead className="px-6 py-4 text-[10px] uppercase tracking-wider text-center h-auto font-black text-muted-foreground whitespace-nowrap">
-                  Status
-                </TableHead>
-                <TableHead className="px-6 py-4 text-[10px] uppercase tracking-wider h-auto font-black text-muted-foreground whitespace-nowrap">
-                  Request Date
-                </TableHead>
-                <TableHead className="px-6 py-4 text-[10px] uppercase tracking-wider text-right h-auto font-black text-muted-foreground whitespace-nowrap">
-                  Operations
-                </TableHead>
+            <TableHeader>
+              <TableRow className="bg-muted/30 border-border">
+                {["Player", "Amount", "Pay to (bank details)", "Status", "Requested", "Action"].map((h) => (
+                  <TableHead
+                    key={h}
+                    className="px-4 py-4 text-[10px] uppercase tracking-wider h-auto font-black text-muted-foreground whitespace-nowrap"
+                  >
+                    {h}
+                  </TableHead>
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-border">
-              {filteredWithdrawals.map((wd) => (
-                <TableRow
-                  key={wd.id}
-                  className="hover:bg-muted/30 transition-all duration-200 group border-border"
-                >
-                  <TableCell className="px-4 py-3.5 font-mono text-xs font-bold text-primary">
-                    {wd.id}
+              {isLoading && (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-10 text-muted-foreground text-sm">
+                    Loading withdrawals...
                   </TableCell>
+                </TableRow>
+              )}
+              {isError && (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-10 text-rose-500 text-sm font-bold">
+                    Could not load withdrawals. Make sure the backend is deployed and migration 003 has been run.
+                  </TableCell>
+                </TableRow>
+              )}
+              {!isLoading && !isError && withdrawals.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-10 text-muted-foreground text-sm">
+                    Nothing here.
+                  </TableCell>
+                </TableRow>
+              )}
+              {withdrawals.map((w) => (
+                <TableRow key={w.id} className="hover:bg-muted/30 border-border align-top">
                   <TableCell className="px-4 py-3.5">
                     <div className="flex flex-col">
-                      <span className="text-sm font-bold text-foreground">
-                        {wd.fullName}
-                      </span>
-                      <span className="text-[10px] font-black text-muted-foreground uppercase">
-                        @{wd.username}
-                      </span>
+                      <span className="text-sm font-bold text-foreground">@{w.username}</span>
+                      <span className="text-[11px] text-muted-foreground">{w.email}</span>
                     </div>
                   </TableCell>
                   <TableCell className="px-4 py-3.5">
-                    <span className="font-black text-lg text-foreground tracking-tight font-number flex items-center gap-1">
-                      <ZASymbol />{wd.amount.toLocaleString()}
+                    <span className="text-base font-black text-foreground flex items-center gap-1 whitespace-nowrap">
+                      <ZASymbol className="scale-75" />
+                      {w.amount.toLocaleString()}
                     </span>
                   </TableCell>
                   <TableCell className="px-4 py-3.5">
-                    <div className="flex flex-col">
-                      <span className="text-xs font-bold text-foreground">
-                        {wd.method}
-                      </span>
-                      <span className="text-[10px] font-black text-primary uppercase">
-                        {wd.accountDetails}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="px-4 py-3.5 text-center">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-black uppercase border border-transparent ${
-                        wd.status === "Successful"
-                          ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600"
-                          : wd.status === "Pending"
-                            ? "bg-amber-100 dark:bg-amber-900/30 text-amber-600"
-                            : wd.status === "Processing"
-                              ? "bg-blue-100 dark:bg-blue-900/30 text-blue-600"
-                              : "bg-rose-100 dark:bg-rose-900/30 text-rose-600"
-                      }`}
-                    >
-                      <MdFiberManualRecord
-                        className={`text-[8px] ${wd.status === "Processing" ? "animate-pulse" : ""}`}
-                      />
-                      {wd.status}
-                    </span>
-                  </TableCell>
-                  <TableCell className="px-4 py-3.5">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase">
-                      {wd.requestedDate}
-                    </span>
-                  </TableCell>
-                  <TableCell className="px-4 py-3.5 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      {wd.status === "Pending" && (
-                        <>
-                          <Button
-                            variant="ghost"
-                            onClick={() =>
-                              handleStatusChange(wd.id, "Successful")
-                            }
-                            className="h-8 w-8 p-0 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all"
-                          >
-                            <MdCheckCircle className="text-lg" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            onClick={() => handleStatusChange(wd.id, "Failed")}
-                            className="h-8 w-8 p-0 rounded-lg bg-rose-100 dark:bg-rose-900/30 text-rose-600 hover:bg-rose-600 hover:text-white transition-all"
-                          >
-                            <MdCancel className="text-lg" />
-                          </Button>
-                        </>
-                      )}
-                      <Button
-                        variant="ghost"
-                        onClick={() => navigate(`/transactions/${wd.id}`)}
-                        className="text-muted-foreground hover:text-primary h-8 w-8 p-0 rounded-lg"
+                    <div className="flex flex-col gap-0.5 text-sm">
+                      <span className="font-bold text-foreground">{w.bankName}</span>
+                      <button
+                        onClick={() => copy(w.accountNumber)}
+                        title="Copy account number"
+                        className="font-mono font-bold text-primary flex items-center gap-1 w-fit"
                       >
-                        <MdVisibility className="text-lg" />
-                      </Button>
+                        {w.accountNumber}
+                        <MdContentCopy className="text-xs" />
+                      </button>
+                      <span className="text-[11px] uppercase text-muted-foreground">{w.accountName}</span>
                     </div>
+                  </TableCell>
+                  <TableCell className="px-4 py-3.5">
+                    <span
+                      className={`inline-block text-[10px] font-black uppercase tracking-wide px-2 py-1 rounded-lg border ${STATUS_STYLE[w.status]}`}
+                    >
+                      {STATUS_LABEL[w.status]}
+                    </span>
+                    {w.status === "failed" && w.reason && (
+                      <p className="text-[10px] text-muted-foreground mt-1 max-w-40">{w.reason}</p>
+                    )}
+                    {w.processedAt && (
+                      <p className="text-[10px] text-muted-foreground mt-1">{fmtDate(w.processedAt)}</p>
+                    )}
+                  </TableCell>
+                  <TableCell className="px-4 py-3.5 text-xs text-muted-foreground whitespace-nowrap">
+                    {fmtDate(w.requestedAt)}
+                  </TableCell>
+                  <TableCell className="px-4 py-3.5">
+                    {w.status === "pending" ? (
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => setPaying(w)}
+                          className="flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-black uppercase tracking-wide"
+                        >
+                          <MdCheckCircle /> Mark as paid
+                        </button>
+                        <button
+                          onClick={() => setRejecting(w)}
+                          className="flex items-center gap-1 px-3 py-2 rounded-xl bg-muted hover:bg-rose-500/10 text-rose-500 border border-border text-[11px] font-black uppercase tracking-wide"
+                        >
+                          <MdCancel /> Reject
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[10px] font-mono text-muted-foreground">{w.reference}</span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-          {filteredWithdrawals.length === 0 && (
-            <div className="p-20 text-center opacity-30">
-              <MdReceiptLong className="text-5xl mx-auto mb-4" />
-              <p className="text-lg font-heading font-black uppercase">
-                No Withdrawals Logged
-              </p>
-              <p className="text-xs">
-                Search parameters yielded no active logs from the treasury.
-              </p>
-            </div>
-          )}
         </div>
+
+        {totalPages > 1 && (
+          <div className="p-4 border-t border-border flex items-center justify-between text-xs font-bold text-muted-foreground">
+            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-3 py-2 rounded-lg bg-muted disabled:opacity-40">
+              Previous
+            </button>
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="px-3 py-2 rounded-lg bg-muted disabled:opacity-40">
+              Next
+            </button>
+          </div>
+        )}
       </div>
+
+      {paying && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setPaying(null)}>
+          <div className="bg-card border border-border rounded-2xl p-6 max-w-sm w-full space-y-4" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-black text-foreground">Confirm you have paid</h3>
+            <p className="text-sm text-muted-foreground">
+              Only continue after the transfer has left your account. This emails <b>{paying.email}</b> that they have been paid.
+            </p>
+            <div className="rounded-xl bg-muted p-3 text-sm space-y-1">
+              <p className="font-black text-foreground">₦{paying.amount.toLocaleString()}</p>
+              <p>{paying.bankName} · {paying.accountNumber}</p>
+              <p className="uppercase text-xs text-muted-foreground">{paying.accountName}</p>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setPaying(null)} className="px-4 py-2 rounded-xl bg-muted text-sm font-bold">
+                Cancel
+              </button>
+              <button
+                onClick={confirmPaid}
+                disabled={markPaid.isPending}
+                className="px-4 py-2 rounded-xl bg-emerald-500 text-white text-sm font-black disabled:opacity-60"
+              >
+                {markPaid.isPending ? "Saving..." : "Yes, mark as paid"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {rejecting && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setRejecting(null)}>
+          <div className="bg-card border border-border rounded-2xl p-6 max-w-sm w-full space-y-4" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-black text-foreground">Reject and refund</h3>
+            <p className="text-sm text-muted-foreground">
+              ₦{rejecting.amount.toLocaleString()} goes back to @{rejecting.username}'s wallet and they are emailed your reason.
+            </p>
+            <textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              rows={3}
+              placeholder="Reason (e.g. bank account name does not match)"
+              className="w-full rounded-xl bg-muted border border-border p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => { setRejecting(null); setReason(""); }} className="px-4 py-2 rounded-xl bg-muted text-sm font-bold">
+                Cancel
+              </button>
+              <button
+                onClick={confirmReject}
+                disabled={!reason.trim() || reject.isPending}
+                className="px-4 py-2 rounded-xl bg-rose-500 text-white text-sm font-black disabled:opacity-50"
+              >
+                {reject.isPending ? "Saving..." : "Reject & refund"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 };

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../../config/supabase'
 import crypto from 'crypto'
+import { emailAdminsNewWithdrawal } from '../../lib/withdrawalEmails'
 
 const PAYSTACK_BASE = 'https://api.paystack.co'
 
@@ -220,47 +221,59 @@ export async function paystackWebhook(rawBody: Buffer, signature: string | undef
   return { received: true }
 }
 
-export async function requestWithdrawal(
-  userId: string,
-  amount: number,
-  bankCode: string,
-  accountNumber: string,
-  accountName: string
-) {
-  if (amount < 500) throw new Error('Minimum withdrawal is ₦500')
+export const MIN_WITHDRAWAL = 500
 
-  const { data: wallet } = await supabaseAdmin
-    .from('wallets')
-    .select('balance')
+/**
+ * Manual withdrawal: the money leaves the wallet now, the request is recorded as
+ * "pending" with the player's saved bank details, and the admins are emailed to
+ * pay it by hand (see modules/admin/withdrawals.routes.ts).
+ * Bank details are loaded from the database, never trusted from the browser.
+ */
+export async function requestWithdrawal(userId: string, amount: number, bankAccountId: string) {
+  amount = Number(amount)
+  if (!Number.isFinite(amount) || Math.round(amount * 100) !== amount * 100 || amount < MIN_WITHDRAWAL) {
+    throw new Error(`Minimum withdrawal is ₦${MIN_WITHDRAWAL}`)
+  }
+
+  const { data: account } = await supabaseAdmin
+    .from('bank_accounts')
+    .select('bank_name, bank_code, account_number, account_name')
+    .eq('id', bankAccountId)
     .eq('user_id', userId)
-    .single()
-
-  if (!wallet || wallet.balance < amount) throw new Error('Insufficient balance')
+    .maybeSingle()
+  if (!account) throw new Error('Please choose a valid bank account')
 
   const reference = `PLZ-WIT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
 
-  await supabaseAdmin.from('transactions').insert({
-    user_id: userId,
-    type: 'withdrawal',
-    amount,
-    status: 'pending',
-    reference,
-    meta: { bank_code: bankCode, account_number: accountNumber, account_name: accountName },
-  })
-
-  await supabaseAdmin.rpc('decrement_wallet_balance', {
+  const { data, error } = await supabaseAdmin.rpc('request_withdrawal', {
     p_user_id: userId,
     p_amount: amount,
+    p_reference: reference,
+    p_bank_name: account.bank_name,
+    p_bank_code: account.bank_code,
+    p_account_number: account.account_number,
+    p_account_name: account.account_name,
+  })
+  if (error) {
+    console.error('[withdrawal] request_withdrawal failed:', error)
+    throw new Error('Could not submit your withdrawal, please try again')
+  }
+  if (data?.result === 'insufficient') throw new Error('Insufficient balance')
+  if (data?.result !== 'ok') throw new Error('Could not submit your withdrawal, please try again')
+
+  // Tell the admins. Fire-and-forget: an email problem must never fail the request.
+  void emailAdminsNewWithdrawal(userId, {
+    reference,
+    amount,
+    bank_name: account.bank_name,
+    account_number: account.account_number,
+    account_name: account.account_name,
   })
 
-  // Record post_balance for tracing
-  const { data: updatedWallet } = await supabaseAdmin.from('wallets').select('balance').eq('user_id', userId).single();
-  await supabaseAdmin
-    .from('transactions')
-    .update({ meta: { bank_code: bankCode, account_number: accountNumber, account_name: accountName, post_balance: updatedWallet?.balance || 0 } })
-    .eq('reference', reference);
-
-  return { message: 'Withdrawal request submitted', reference }
+  return {
+    message: 'Withdrawal request submitted. You will be paid within 24 hours.',
+    reference,
+  }
 }
 
 export async function getTransactionHistory(userId: string, page = 1, limit = 20) {

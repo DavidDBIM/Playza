@@ -31,7 +31,6 @@ const MatchSession = () => {
   const [entryState, setEntryState] = useState<"none" | "fee" | "how-to-play">(
     "none",
   );
-  const [isDemo, setIsDemo] = useState(false);
 
   // --- LIVE DATA FETCH ---
   const { data: gamesData, isLoading: gamesLoading } = useGames();
@@ -129,7 +128,7 @@ const MatchSession = () => {
   }
 
   const handleLiveClick = () => {
-    setIsDemo(false);
+
     if (!user) {
       navigate(
         `/registration?view=login&redirect=${encodeURIComponent(location.pathname)}`,
@@ -139,10 +138,11 @@ const MatchSession = () => {
     }
   };
 
-  const handleDemoClick = () => {
-    setIsDemo(true);
-    setEntryState("how-to-play");
-  };
+            if (isDemo) {
+              navigate(`/games/${slug}/play?mode=demo`);
+            } else {
+              navigate(`/games/${slug}/play`);
+            }
 
   const isUpcoming = session.status === "upcoming";
   const isEnded = session.status === "completed";
@@ -314,7 +314,6 @@ const MatchSession = () => {
             sessionId={session.id}
             status={session.status}
             onLiveClick={handleLiveClick}
-            onDemoClick={handleDemoClick}
           />
 
           <section className="bg-white dark:bg-black/20 rounded-xl overflow-hidden border border-slate-200 dark:border-white/10">

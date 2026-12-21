@@ -388,6 +388,15 @@ export async function startRound(userId: string, sessionId: string) {
 
   if (!entry) throw new Error("Join the session before starting a round")
 
+  // The round must be open right now (stops pre-joined players from scoring early)
+  const { data: openCheck } = await supabase
+    .from('game_sessions')
+    .select('start_time, end_time')
+    .eq('id', sessionId)
+    .single()
+  if (!openCheck) throw new Error("Session not found")
+  if (now < new Date(openCheck.start_time)) throw new Error("This round has not started yet")
+  if (now >= new Date(openCheck.end_time)) throw new Error("This round has ended")
   // -- ANTI-CHEAT: ABORTED ROUND DETECTION --
   // If the user reloaded the page or closed the browser during a previous round,
   // it will still be marked as 'active'. We must burn it and penalize their attempts.
@@ -597,9 +606,20 @@ function calculateDistributionCurve(totalPlayers: number): number[] {
  * Dynamic Payout disbursement logic
  */
 export async function finalizeSessionAndPayout(sessionId: string) {
+  // 0. Claim the session. Only ONE caller (the cron job or an admin click) can flip it
+  //    to 'calculating', so winners can never be paid twice.
+  const { data: claimed } = await supabase
+    .from('game_sessions')
+    .update({ status: 'calculating' })
+    .eq('id', sessionId)
+    .in('status', ['active', 'upcoming'])
+    .select('id')
+    .maybeSingle()
+  if (!claimed) return { success: false, message: "Session is already being finalized or is completed" }
+
   // 1. Get session details
   const { data: session } = await supabase.from('game_sessions').select('*, games(platform_fee_percentage, title, slug)').eq('id', sessionId).single()
-  if (!session || session.status === 'completed') return { success: false, message: "Invalid session status" }
+  if (!session) return { success: false, message: "Invalid session status" }
 
   // 2. Get ALL participants
   const { data: participants } = await supabase
@@ -639,6 +659,7 @@ export async function finalizeSessionAndPayout(sessionId: string) {
   // 5. Payout Winners
   for (let i = 0; i < winners.length; i++) {
     const winner = winners[i]
+    if (winner.payout_status === 'paid') continue // already paid, never pay twice
     const share = distribution[i] || 0
     const payoutAmount = parseFloat((netPool * share).toFixed(2))
 
@@ -793,11 +814,14 @@ export async function getUserSessionStats(userId: string, sessionId: string) {
 }
 
 export async function getGameSessions(gameId: string) {
+  // Only the round that is running now and the next one — past rounds are not shown
   const { data, error } = await supabase
     .from('game_sessions')
     .select('*')
     .eq('game_id', gameId)
-    .order('start_time', { ascending: false })
+    .in('status', ['active', 'upcoming'])
+    .gt('end_time', new Date().toISOString())
+    .order('start_time', { ascending: true })
 
   if (error) throw error
   return { success: true, sessions: data }

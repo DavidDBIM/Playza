@@ -63,10 +63,8 @@ export const walletApi = {
 
   requestWithdrawal: async (data: {
     amount: number;
-    bank_code: string;
-    account_number: string;
-    account_name: string;
-  }) => {
+    bank_account_id: string;
+  }): Promise<{ message: string; reference: string }> => {
     const response = await axiosInstance.post("/wallet/withdraw", data);
     return response.data.data;
   },
