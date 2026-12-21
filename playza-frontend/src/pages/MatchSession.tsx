@@ -128,7 +128,6 @@ const MatchSession = () => {
   }
 
   const handleLiveClick = () => {
-
     if (!user) {
       navigate(
         `/registration?view=login&redirect=${encodeURIComponent(location.pathname)}`,
@@ -137,12 +136,6 @@ const MatchSession = () => {
       setEntryState("fee");
     }
   };
-
-            if (isDemo) {
-              navigate(`/games/${slug}/play?mode=demo`);
-            } else {
-              navigate(`/games/${slug}/play`);
-            }
 
   const isUpcoming = session.status === "upcoming";
   const isEnded = session.status === "completed";
@@ -282,11 +275,7 @@ const MatchSession = () => {
           onClose={() => setEntryState("none")}
           onConfirm={() => {
             setEntryState("none");
-            if (isDemo) {
-              navigate(`/games/${slug}/play?mode=demo`);
-            } else {
-              navigate(`/games/${slug}/play`);
-            }
+            navigate(`/games/${slug}/play`);
           }}
         />
       )}
