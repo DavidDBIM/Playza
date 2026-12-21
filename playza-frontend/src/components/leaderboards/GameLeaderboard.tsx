@@ -39,7 +39,8 @@ function SessionPicker({ gameId, selectedSessionId, onSelect }: {
   onSelect: (id: string, pool: number, fee: number, title?: string) => void;
 }) {
   const { data, isLoading } = useGameSessions(gameId);
-  const sessions: Session[] = useMemo(() => data?.sessions || [], [data]);
+  // Only the round that is running now — upcoming rounds are not shown here
+  const sessions: Session[] = useMemo(() => (data?.sessions || []).filter((s: Session) => s.status === "active"), [data]);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -51,7 +52,7 @@ function SessionPicker({ gameId, selectedSessionId, onSelect }: {
   }, [sessions, selectedSessionId, onSelect]);
 
   if (isLoading) return <BoardLoading />;
-  if (sessions.length === 0) return <EmptyState icon={<MdEmojiEvents />} title="No tournaments yet" />;
+  if (sessions.length === 0) return <EmptyState icon={<MdEmojiEvents />} title="No live round right now" hint="The leaderboard appears here as soon as the next round opens." />;
 
   const current = sessions.find((s) => s.id === selectedSessionId);
   return (
